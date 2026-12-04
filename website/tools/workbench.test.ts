@@ -14,6 +14,72 @@ import {
   sourceOverflowHint,
 } from "../src/components/sourceOverflow.ts";
 
+test("copied source uses Gleam literals without reinterpreting text", () => {
+  const cases = [
+    ["", '""'],
+    ['"\\雪🌲e\u0301', String.raw`"\"\\雪🌲é"`],
+    [
+      "\u001b[31mred\u001b[0m",
+      String.raw`"\u{001b}[31mred\u{001b}[0m"`,
+    ],
+    [
+      String.raw`\u001b[31m \u{001b} \n \r \t \b \f`,
+      String.raw`"\\u001b[31m \\u{001b} \\n \\r \\t \\b \\f"`,
+    ],
+    ["line 1\nline 2\r\n\tend", String.raw`"line 1\nline 2\r\n\tend"`],
+    [
+      Array.from({ length: 32 }, (_, code) => String.fromCharCode(code)).join("") + "\u007f",
+      String.raw`"\u{0000}\u{0001}\u{0002}\u{0003}\u{0004}\u{0005}\u{0006}\u{0007}\u{0008}\t\n\u{000b}\u{000c}\r\u{000e}\u{000f}\u{0010}\u{0011}\u{0012}\u{0013}\u{0014}\u{0015}\u{0016}\u{0017}\u{0018}\u{0019}\u{001a}\u{001b}\u{001c}\u{001d}\u{001e}\u{001f}\u{007f}"`,
+    ],
+  ] as const;
+
+  for (const [text, literal] of cases) {
+    const source = renderWorkbenchSource({
+      ...getWorkbenchPreset("message").defaultExample,
+      text,
+    });
+    assert.ok(source.includes(`message.success(context, ${literal})`), source);
+  }
+});
+
+test("all copied text fields use the same Gleam literal encoding", () => {
+  const text = '\u001b[31m"雪"\\n\n\r\t\u0008\u000c\u007f';
+  const literal = String.raw`"\u{001b}[31m\"雪\"\\n\n\r\t\u{0008}\u{000c}\u{007f}"`;
+  const style = renderWorkbenchSource({
+    ...getWorkbenchPreset("style").defaultExample,
+    text,
+  });
+  const box = renderWorkbenchSource({
+    ...getWorkbenchPreset("box").defaultExample,
+    title: text,
+    content: text,
+  });
+  const table = renderWorkbenchSource({
+    ...getWorkbenchPreset("table").defaultExample,
+    headers: [text, ""],
+    rows: [["", text], [text, text]],
+  });
+
+  assert.ok(style.includes(`style.render(context, text_style, ${literal})`), style);
+  assert.ok(box.includes(`box.title(${literal})`), box);
+  assert.ok(box.includes(`box.render(context, ${literal}, config)`), box);
+  assert.ok(table.includes(`table.headers([${literal}, ""])`), table);
+  assert.ok(table.includes(`table.rows([["", ${literal}], [${literal}, ${literal}]])`), table);
+});
+
+test("source encoding leaves preview text unchanged", async () => {
+  const adapter = await loadWorkbenchAdapter();
+  const text = '\u001b[31m"雪"\\u001b\\n\n\r\t\u0000\u0008\u000c\u007f';
+  const example = {
+    ...getWorkbenchPreset("style").defaultExample,
+    capability: "no_color" as const,
+    text,
+  };
+
+  renderWorkbenchSource(example);
+  assert.equal(adapter.render(example).ansi, text);
+});
+
 test("workbench presets stay mapped to source and rendered output", async () => {
   const adapter = await loadWorkbenchAdapter();
 

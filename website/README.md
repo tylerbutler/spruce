@@ -87,6 +87,8 @@ standalone page. Its changing Gleam source is syntax-highlighted in the browser
 with Expressive Code.
 Its native controls update real ANSI output and runnable public Gleam source
 from the same typed state.
+Copied text uses Gleam string escapes for control characters, quotes, and
+backslashes without changing the values sent to the preview.
 
 `npm run dev`, `npm test`, and `npm run build` all compile the browser facade in
 `workbench/` before running their website checks.
