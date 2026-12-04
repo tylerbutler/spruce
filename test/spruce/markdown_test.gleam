@@ -314,6 +314,52 @@ pub fn github_alert_custom_title_test() {
   should.be_false(string.contains(rendered, "Warning\n"))
 }
 
+pub fn github_alert_overflow_wraps_original_custom_title_test() {
+  markdown.render_with(
+    spruce.no_color(),
+    "> [!NOTE] abcd\n> 🚀\n>\n> second\n\nthird",
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(
+    symbol.status(spruce.Unicode, symbol.Info)
+    <> "\nabc\nd\n\n🚀\n\nsec\nond\n\nthi\nrd",
+  )
+}
+
+pub fn github_alert_overflow_wraps_original_default_title_test() {
+  markdown.render_with(
+    spruce.no_color(),
+    "> [!NOTE]\n> 🚀",
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(symbol.status(spruce.Unicode, symbol.Info) <> "\nNot\ne\n\n🚀")
+}
+
+pub fn github_alert_overflow_preserves_colored_header_test() {
+  let context =
+    spruce.with_color_level(spruce.TrueColor)
+    |> spruce.with_background(spruce.Dark)
+  let rendered =
+    markdown.render_with(
+      context,
+      "> [!NOTE] abcd\n> 🚀",
+      markdown.default_options() |> markdown.with_width(3),
+    )
+
+  should.be_true(string.contains(rendered, "abc"))
+  should.be_true(string.contains(
+    rendered,
+    style.render(
+      context,
+      style.new() |> style.bold |> style.fg(style.Hex(0x60a5fa)),
+      "d",
+    ),
+  ))
+  should.be_true(string.ends_with(rendered, "\n\n🚀"))
+  should.be_false(string.contains(rendered, "┃"))
+  assert_max_width(rendered, 3)
+}
+
 pub fn github_alert_aliases_test() {
   let tip = markdown.render(spruce.no_color(), "> [!TIP]\n> A tip.")
   should.be_true(string.contains(tip, "Tip"))
