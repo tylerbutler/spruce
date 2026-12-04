@@ -3,6 +3,8 @@
 //// Trees use the context's symbol mode for branch glyphs by default.
 //// Call `unicode` or `ascii` to force a specific mode, or `branches` for
 //// custom glyphs.
+//// Multiline labels and table cells treat CRLF pairs as LF and preserve
+//// standalone CR.
 
 import gleam/bool
 import gleam/int
@@ -220,6 +222,7 @@ fn render_node(
 }
 
 fn label_lines(prefix: String, follow: String, label: String) -> List(String) {
+  let label = string.replace(label, each: "\r\n", with: "\n")
   case string.split(label, "\n") {
     [] -> [prefix]
     [first, ..rest] -> [
@@ -300,9 +303,16 @@ fn render_table_row(
   first_width: Int,
   widths: List(Int),
 ) -> List(String) {
-  let label_lines = string.split(row.label, "\n")
+  let label_lines =
+    row.label
+    |> string.replace(each: "\r\n", with: "\n")
+    |> string.split("\n")
   let column_lines =
-    list.map(row.columns, fn(cell) { string.split(cell, "\n") })
+    list.map(row.columns, fn(cell) {
+      cell
+      |> string.replace(each: "\r\n", with: "\n")
+      |> string.split("\n")
+    })
   let height =
     column_lines
     |> list.map(list.length)
@@ -406,10 +416,8 @@ fn table_column_widths(
 }
 
 fn cell_width(cell: String) -> Int {
-  cell
-  |> string.split("\n")
-  |> list.map(align.visual_length)
-  |> list.fold(0, int.max)
+  let #(width, _) = align.size(cell)
+  width
 }
 
 fn cell_at(cells: List(String), index: Int) -> String {
