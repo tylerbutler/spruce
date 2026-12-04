@@ -4,6 +4,7 @@
 //// `Spruce` context. Bullet lists use a Unicode bullet (`•`) when the context
 //// symbol mode is `Unicode` and a plain ASCII marker (`-`) when it is `Ascii`.
 //// Ordered lists count from one at each nesting depth.
+//// Multiline labels treat CRLF pairs as LF and preserve standalone CR.
 ////
 //// ```gleam
 //// item.new()
@@ -180,6 +181,7 @@ fn render_entry(
 }
 
 fn render_label(prefix: String, follow: String, label: String) -> List(String) {
+  let label = string.replace(label, each: "\r\n", with: "\n")
   case string.split(label, "\n") {
     [] -> [prefix]
     [first, ..rest] -> [

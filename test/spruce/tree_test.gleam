@@ -42,6 +42,41 @@ pub fn render_multiline_labels_indent_subsequent_lines_test() {
   |> should.equal("root\n└─ line one\n   line two")
 }
 
+pub fn render_normalizes_crlf_labels_test() {
+  list.each(["first\nsecond", "first\r\nsecond"], fn(label) {
+    tree.root(label)
+    |> tree.child(child: tree.root(label))
+    |> tree.child(child: tree.root("last"))
+    |> tree.render(spruce.no_color(), _)
+    |> should.equal("first\nsecond\n├─ first\n│  second\n└─ last")
+  })
+}
+
+pub fn render_preserves_blank_lines_with_mixed_line_endings_test() {
+  list.each(["\none\n\n", "\r\none\r\n\r\n", "\r\none\n\r\n"], fn(label) {
+    tree.root(label)
+    |> tree.child(child: tree.root(""))
+    |> tree.render(spruce.no_color(), _)
+    |> should.equal("\none\n\n\n└─ ")
+  })
+}
+
+pub fn render_preserves_standalone_carriage_returns_test() {
+  tree.root("first\r\r\nsecond\r")
+  |> tree.child(child: tree.root("third\rfourth"))
+  |> tree.render(spruce.no_color(), _)
+  |> should.equal("first\r\nsecond\r\n└─ third\rfourth")
+}
+
+pub fn render_with_normalizes_callback_output_not_input_test() {
+  tree.root("first\r\nsecond")
+  |> tree.render_with(spruce.no_color(), _, fn(label, _width, _depth, _last) {
+    label |> should.equal("first\r\nsecond")
+    "before\r\n" <> label
+  })
+  |> should.equal("before\nfirst\nsecond")
+}
+
 pub fn render_multiline_non_last_label_keeps_unicode_guide_test() {
   tree.root("root")
   |> tree.child(child: tree.root("line one\nline two"))
@@ -120,6 +155,49 @@ pub fn render_table_aligns_tree_labels_and_columns_test() {
     <> "│  └─ gleam_otp  0.10.0   Apache-2.0\n"
     <> "└─ glint         1.3.0    MIT",
   )
+}
+
+pub fn render_table_normalizes_crlf_labels_before_sizing_test() {
+  list.each(["hello\nworld", "hello\r\nworld"], fn(label) {
+    tree.root(label)
+    |> tree.columns(["12\n34"])
+    |> tree.render_table(spruce.no_color(), _)
+    |> should.equal("hello  12\nworld  34")
+  })
+}
+
+pub fn render_table_normalizes_crlf_cells_before_sizing_test() {
+  list.each(["hello\nworld", "hello\r\nworld"], fn(cell) {
+    tree.root("12\n34")
+    |> tree.columns([cell, "end"])
+    |> tree.render_table(spruce.no_color(), _)
+    |> should.equal("12  hello  end\n34  world  ")
+  })
+}
+
+pub fn render_table_normalizes_mixed_line_endings_and_preserves_blank_lines_test() {
+  let expected =
+    tree.root("\nroot\n\n")
+    |> tree.columns(["12\n\n34\n", ""])
+    |> tree.child(child: tree.root("child\nnext\n") |> tree.columns(["\n\n"]))
+    |> tree.child(child: tree.root(""))
+    |> tree.render_table(spruce.no_color(), _)
+
+  tree.root("\r\nroot\n\r\n")
+  |> tree.columns(["12\r\n\n34\r\n", ""])
+  |> tree.child(
+    child: tree.root("child\r\nnext\r\n") |> tree.columns(["\r\n\n"]),
+  )
+  |> tree.child(child: tree.root(""))
+  |> tree.render_table(spruce.no_color(), _)
+  |> should.equal(expected)
+}
+
+pub fn render_table_preserves_standalone_carriage_returns_test() {
+  tree.root("a\r\r\nb\r")
+  |> tree.columns(["x\r\r\ny\r", "end"])
+  |> tree.render_table(spruce.no_color(), _)
+  |> should.equal("a\r  x\r  end\nb\r  y\r  ")
 }
 
 pub fn render_default_uses_context_ascii_mode_test() {
