@@ -65,6 +65,32 @@ pub fn render_multiline_labels_indent_subsequent_lines_test() {
   )
 }
 
+pub fn render_normalizes_crlf_labels_test() {
+  list.each(["first\nsecond", "first\r\nsecond"], fn(label) {
+    item.new()
+    |> item.child(label, [label])
+    |> item.render(spruce.no_color(), _)
+    |> should.equal("• first\n  second\n  • first\n    second")
+  })
+}
+
+pub fn render_preserves_blank_lines_with_mixed_line_endings_test() {
+  list.each(["\none\n\n", "\r\none\r\n\r\n", "\r\none\n\r\n"], fn(label) {
+    item.new()
+    |> item.item(label)
+    |> item.item("")
+    |> item.render(spruce.no_color(), _)
+    |> should.equal("• \n  one\n  \n  \n• ")
+  })
+}
+
+pub fn render_preserves_standalone_carriage_returns_test() {
+  item.new()
+  |> item.item("first\r\r\nsecond\r")
+  |> item.render(spruce.no_color(), _)
+  |> should.equal("• first\r\n  second\r")
+}
+
 pub fn custom_enumerator_receives_one_based_index_and_depth_test() {
   item.new()
   |> item.item("first")
