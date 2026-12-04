@@ -211,6 +211,75 @@ pub fn blockquote_indented_test() {
   |> should.equal("┃ quoted")
 }
 
+pub fn five_nested_quotes_keep_all_markers_test() {
+  markdown.render(spruce.no_color(), "> > > > > word")
+  |> should.equal("┃ ┃ ┃ ┃ ┃ word")
+}
+
+pub fn nested_narrow_quotes_and_lists_preserve_graphemes_and_tokens_test() {
+  list.each([4, 8, 12, 20], fn(depth) {
+    list.each(["> ", "- "], fn(marker) {
+      let nested = string.repeat(marker, depth)
+      markdown.render_with(
+        spruce.no_color(),
+        nested <> "🌲",
+        markdown.default_options() |> markdown.with_width(3),
+      )
+      |> should.equal("🌲")
+
+      let rendered =
+        markdown.render_with(
+          spruce.no_color(),
+          nested <> "unbreakable",
+          markdown.default_options() |> markdown.with_width(10),
+        )
+      assert_max_width(rendered, 10)
+      rendered
+      |> string.replace(each: "┃", with: "")
+      |> string.replace(each: "•", with: "")
+      |> string.replace(each: " ", with: "")
+      |> string.replace(each: "\n", with: "")
+      |> should.equal("unbreakable")
+    })
+  })
+}
+
+pub fn nested_narrow_admonitions_preserve_headers_and_body_test() {
+  list.each([4, 8, 12], fn(depth) {
+    list.each(["🌲", "unbreakable"], fn(body) {
+      let input =
+        list.repeat(Nil, depth)
+        |> list.fold(body, fn(body, _) {
+          "> [!NOTE]\n>\n"
+          <> {
+            body
+            |> string.split("\n")
+            |> list.map(fn(line) { "> " <> line })
+            |> string.join("\n")
+          }
+        })
+      let rendered =
+        markdown.render_with(
+          spruce.no_color(),
+          input,
+          markdown.default_options() |> markdown.with_width(3),
+        )
+      rendered
+      |> string.replace(each: "\n", with: "")
+      |> string.replace(each: " ", with: "")
+      |> string.replace(each: "┃", with: "")
+      |> should.equal(
+        string.repeat(
+          symbol.status(spruce.Unicode, symbol.Info) <> "Note",
+          depth,
+        )
+        <> body,
+      )
+      assert_max_width(rendered, 3)
+    })
+  })
+}
+
 pub fn blockquote_text_is_italic_when_colored_test() {
   let rendered =
     markdown.render(spruce.with_color_level(spruce.TrueColor), "> quoted")
@@ -556,6 +625,29 @@ pub fn many_flat_blocks_are_stack_safe_test() {
   |> string.split("\n\n")
   |> list.length
   |> should.equal(3000)
+}
+
+pub fn constrained_paragraph_with_many_inlines_is_stack_safe_test() {
+  let input = string.repeat("a\n", 6000)
+  let expected = list.repeat("a a", 3000) |> string.join("\n")
+
+  markdown.render_with(
+    spruce.no_color(),
+    input,
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(expected)
+}
+
+pub fn overflow_retries_keep_distinct_sibling_blocks_test() {
+  markdown.render_with(
+    spruce.no_color(),
+    "> > 🌲\n>\n> second\n\n- third\n- fourth",
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(
+    "🌲\n\nsec\nond\n\n• t\n  h\n  i\n  r\n  d\n• f\n  o\n  u\n  r\n  t\n  h",
+  )
 }
 
 pub fn width_applies_to_heading_quote_list_and_code_test() {

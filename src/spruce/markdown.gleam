@@ -45,6 +45,7 @@
 ////
 
 import gleam/bool
+import gleam/dict.{type Dict}
 import gleam/int
 import gleam/io
 import gleam/list
@@ -102,6 +103,11 @@ pub type Theme {
 /// Markdown rendering options: the theme and an optional wrap width.
 pub opaque type Options {
   Options(theme: Theme, width: Option(Int))
+}
+
+// IDs follow render order; retries restart at the same child ID.
+type RenderCache {
+  RenderCache(blocks: Dict(#(Int, Int), #(String, Int)), next_id: Int)
 }
 
 /// Build a theme tuned for dark terminal backgrounds.
@@ -231,7 +237,8 @@ pub fn render_with(
   let requested_width = options.width
   let #(options, prefix) =
     width_after_prefix(options, spruce.indent_prefix(context))
-  let rendered = render_blocks(inner, blocks, parsed, options)
+  let #(rendered, _) =
+    render_blocks(inner, blocks, parsed, options, RenderCache(dict.new(), 0))
   let prefix = fit_rendered_prefix(requested_width, prefix, rendered)
 
   indent_rendered(rendered, prefix)
@@ -247,11 +254,15 @@ fn render_blocks(
   blocks: List(document.Block),
   parsed: document.Document,
   options: Options,
-) -> String {
-  blocks
-  |> render_block_list(context, parsed, options)
-  |> remove_empty
-  |> string.join("\n\n")
+  cache: RenderCache,
+) -> #(String, RenderCache) {
+  let #(rendered, cache) =
+    render_block_list(blocks, context, parsed, options, cache)
+  let text =
+    rendered
+    |> remove_empty
+    |> string.join("\n\n")
+  #(text, cache)
 }
 
 fn render_block_list(
@@ -259,8 +270,15 @@ fn render_block_list(
   context: Spruce,
   parsed: document.Document,
   options: Options,
-) -> List(String) {
-  list.map(blocks, render_block(context, _, parsed, options))
+  cache: RenderCache,
+) -> #(List(String), RenderCache) {
+  let #(rendered, cache) =
+    list.fold(blocks, #([], cache), fn(state, block_) {
+      let #(rendered, cache) = state
+      let #(text, cache) = render_block(context, block_, parsed, options, cache)
+      #([text, ..rendered], cache)
+    })
+  #(list.reverse(rendered), cache)
 }
 
 fn render_block(
@@ -268,19 +286,54 @@ fn render_block(
   block_: document.Block,
   parsed: document.Document,
   options: Options,
-) -> String {
+  cache: RenderCache,
+) -> #(String, RenderCache) {
+  case options.width {
+    Some(width) if width > 0 -> {
+      let key = #(cache.next_id, width)
+      case dict.get(cache.blocks, key) {
+        Ok(#(rendered, next_id)) -> #(rendered, RenderCache(..cache, next_id:))
+        Error(Nil) -> {
+          let cache = RenderCache(..cache, next_id: cache.next_id + 1)
+          let #(rendered, cache) =
+            render_uncached_block(context, block_, parsed, options, cache)
+          let blocks =
+            dict.insert(cache.blocks, key, #(rendered, cache.next_id))
+          #(rendered, RenderCache(..cache, blocks:))
+        }
+      }
+    }
+    Some(_) | None ->
+      render_uncached_block(context, block_, parsed, options, cache)
+  }
+}
+
+fn render_uncached_block(
+  context: Spruce,
+  block_: document.Block,
+  parsed: document.Document,
+  options: Options,
+  cache: RenderCache,
+) -> #(String, RenderCache) {
   case block_ {
     document.BlockQuote(blocks) ->
-      render_quote(context, blocks, parsed, options)
+      render_quote(context, blocks, parsed, options, cache)
     document.BulletList(pack, entries) ->
-      render_list(context, pack, entries, None, parsed, options)
-    document.Code(language, text) ->
-      render_code(context, language, text, options)
-    document.Empty -> ""
-    document.Heading(level, _, raw, inlines) ->
-      render_heading(context, level, raw, inlines, parsed, options)
-    document.HtmlBlock(raw) -> render_html_block(context, raw, options)
-    document.Newline -> ""
+      render_list(context, pack, entries, None, parsed, options, cache)
+    document.Code(language, text) -> #(
+      render_code(context, language, text, options),
+      cache,
+    )
+    document.Empty -> #("", cache)
+    document.Heading(level, _, raw, inlines) -> #(
+      render_heading(context, level, raw, inlines, parsed, options),
+      cache,
+    )
+    document.HtmlBlock(raw) -> #(
+      render_html_block(context, raw, options),
+      cache,
+    )
+    document.Newline -> #("", cache)
     document.OrderedList(pack, entries, start) ->
       render_list(
         context,
@@ -289,12 +342,17 @@ fn render_block(
         Some(option.unwrap(start, 1)),
         parsed,
         options,
+        cache,
       )
-    document.Paragraph(_, inlines) ->
-      render_paragraph(context, inlines, parsed, options)
-    document.Table(header, rows) ->
-      render_table(context, header, rows, parsed, options)
-    document.ThematicBreak -> render_rule(context, options)
+    document.Paragraph(_, inlines) -> #(
+      render_paragraph(context, inlines, parsed, options),
+      cache,
+    )
+    document.Table(header, rows) -> #(
+      render_table(context, header, rows, parsed, options),
+      cache,
+    )
+    document.ThematicBreak -> #(render_rule(context, options), cache)
   }
 }
 
@@ -388,10 +446,11 @@ fn render_quote(
   blocks: List(document.Block),
   parsed: document.Document,
   options: Options,
-) -> String {
+  cache: RenderCache,
+) -> #(String, RenderCache) {
   case detect_alert(blocks) {
-    Some(alert) -> render_admonition(context, alert, parsed, options)
-    None -> render_plain_quote(context, blocks, parsed, options)
+    Some(alert) -> render_admonition(context, alert, parsed, options, cache)
+    None -> render_plain_quote(context, blocks, parsed, options, cache)
   }
 }
 
@@ -400,21 +459,27 @@ fn render_plain_quote(
   blocks: List(document.Block),
   parsed: document.Document,
   options: Options,
-) -> String {
-  use <- bool.guard(
-    when: width_cannot_fit(options.width, 3),
-    return: render_blocks(context, blocks, parsed, options),
-  )
+  cache: RenderCache,
+) -> #(String, RenderCache) {
+  use <- bool.lazy_guard(when: width_cannot_fit(options.width, 3), return: fn() {
+    render_blocks(context, blocks, parsed, options, cache)
+  })
   let inner_options = subtract_width(options, 2)
-  let content =
-    style.render(
-      context,
-      style.new() |> style.italic,
-      render_blocks(context, blocks, parsed, inner_options),
-    )
-  use <- bool.guard(
+  let first_child_id = cache.next_id
+  let #(rendered, cache) =
+    render_blocks(context, blocks, parsed, inner_options, cache)
+  let content = style.render(context, style.new() |> style.italic, rendered)
+  use <- bool.lazy_guard(
     when: !fits_within(content, options.width, 2),
-    return: render_blocks(context, blocks, parsed, options),
+    return: fn() {
+      render_blocks(
+        context,
+        blocks,
+        parsed,
+        options,
+        RenderCache(..cache, next_id: first_child_id),
+      )
+    },
   )
 
   let quote_box =
@@ -424,7 +489,7 @@ fn render_plain_quote(
     |> box.border_color(options.theme.quote_border)
     |> box.padding(top: 0, right: 0, bottom: 0, left: 1)
 
-  box.render(context, content, quote_box)
+  #(box.render(context, content, quote_box), cache)
 }
 
 /// A GitHub-style alert / Astro-style aside detected inside a block quote.
@@ -517,7 +582,8 @@ fn render_admonition(
   alert: Alert,
   parsed: document.Document,
   options: Options,
-) -> String {
+  cache: RenderCache,
+) -> #(String, RenderCache) {
   let Alert(kind:, title:, body:) = alert
   let #(color, icon, default_title) =
     alert_properties(kind, spruce.symbol_mode(context))
@@ -543,25 +609,30 @@ fn render_admonition(
     False -> icon <> " " <> title_text
   }
 
-  use <- bool.guard(
-    when: width_cannot_fit(options.width, 3),
-    return: case render_blocks(context, body, parsed, options) {
-      "" -> wrap(header, options.width)
-      body_text -> wrap(header, options.width) <> "\n\n" <> body_text
-    },
-  )
+  use <- bool.lazy_guard(when: width_cannot_fit(options.width, 3), return: fn() {
+    render_unframed_admonition(context, header, body, parsed, options, cache)
+  })
 
   let inner_options = subtract_width(options, 2)
   let header = wrap(header, inner_options.width)
-  let content = case render_blocks(context, body, parsed, inner_options) {
+  let first_child_id = cache.next_id
+  let #(body_text, cache) =
+    render_blocks(context, body, parsed, inner_options, cache)
+  let content = case body_text {
     "" -> header
     body_text -> header <> "\n\n" <> body_text
   }
-  use <- bool.guard(
+  use <- bool.lazy_guard(
     when: !fits_within(content, options.width, 2),
-    return: case render_blocks(context, body, parsed, options) {
-      "" -> wrap(header, options.width)
-      body_text -> wrap(header, options.width) <> "\n\n" <> body_text
+    return: fn() {
+      render_unframed_admonition(
+        context,
+        header,
+        body,
+        parsed,
+        options,
+        RenderCache(..cache, next_id: first_child_id),
+      )
     },
   )
 
@@ -572,7 +643,23 @@ fn render_admonition(
     |> box.border_color(color)
     |> box.padding(top: 0, right: 0, bottom: 0, left: 1)
 
-  box.render(context, content, admonition_box)
+  #(box.render(context, content, admonition_box), cache)
+}
+
+fn render_unframed_admonition(
+  context: Spruce,
+  header: String,
+  body: List(document.Block),
+  parsed: document.Document,
+  options: Options,
+  cache: RenderCache,
+) -> #(String, RenderCache) {
+  let #(body_text, cache) = render_blocks(context, body, parsed, options, cache)
+  let content = case body_text {
+    "" -> wrap(header, options.width)
+    body_text -> wrap(header, options.width) <> "\n\n" <> body_text
+  }
+  #(content, cache)
 }
 
 fn alert_properties(
@@ -871,15 +958,21 @@ fn render_list(
   start: Option(Int),
   parsed: document.Document,
   options: Options,
-) -> String {
+  cache: RenderCache,
+) -> #(String, RenderCache) {
   let marker_width = list_marker_width(entries, start)
-  use <- bool.guard(
+  use <- bool.lazy_guard(
     when: width_cannot_fit(options.width, marker_width + 1),
-    return: render_list_labels(entries, pack, context, parsed, options)
-      |> string.join("\n"),
+    return: fn() {
+      let #(labels, cache) =
+        render_list_labels(entries, pack, context, parsed, options, cache)
+      #(string.join(labels, "\n"), cache)
+    },
   )
   let label_options = subtract_width(options, marker_width)
-  let labels = render_list_labels(entries, pack, context, parsed, label_options)
+  let first_child_id = cache.next_id
+  let #(labels, cache) =
+    render_list_labels(entries, pack, context, parsed, label_options, cache)
   let list_ =
     labels
     |> list.fold(item.new(), fn(list_, label) { item.item(list_, label) })
@@ -898,10 +991,19 @@ fn render_list(
     }
   }
   case fits_within(rendered, options.width, 0) {
-    True -> rendered
-    False ->
-      render_list_labels(entries, pack, context, parsed, options)
-      |> string.join("\n")
+    True -> #(rendered, cache)
+    False -> {
+      let #(labels, cache) =
+        render_list_labels(
+          entries,
+          pack,
+          context,
+          parsed,
+          options,
+          RenderCache(..cache, next_id: first_child_id),
+        )
+      #(string.join(labels, "\n"), cache)
+    }
   }
 }
 
@@ -911,11 +1013,17 @@ fn render_list_labels(
   context: Spruce,
   parsed: document.Document,
   options: Options,
-) -> List(String) {
-  list.map(entries, fn(entry) {
-    let document.ListItem(blocks, _, _) = entry
-    render_list_item_blocks(blocks, pack, context, parsed, options)
-  })
+  cache: RenderCache,
+) -> #(List(String), RenderCache) {
+  let #(labels, cache) =
+    list.fold(entries, #([], cache), fn(state, entry) {
+      let #(labels, cache) = state
+      let document.ListItem(blocks, _, _) = entry
+      let #(label, cache) =
+        render_list_item_blocks(blocks, pack, context, parsed, options, cache)
+      #([label, ..labels], cache)
+    })
+  #(list.reverse(labels), cache)
 }
 
 fn render_list_item_blocks(
@@ -924,16 +1032,20 @@ fn render_list_item_blocks(
   context: Spruce,
   parsed: document.Document,
   options: Options,
-) -> String {
+  cache: RenderCache,
+) -> #(String, RenderCache) {
   let separator = case pack {
     document.Tight -> "\n"
     document.Loose -> "\n\n"
   }
 
-  blocks
-  |> render_block_list(context, parsed, options)
-  |> remove_empty
-  |> string.join(separator)
+  let #(rendered, cache) =
+    render_block_list(blocks, context, parsed, options, cache)
+  let text =
+    rendered
+    |> remove_empty
+    |> string.join(separator)
+  #(text, cache)
 }
 
 fn render_table(
@@ -943,9 +1055,11 @@ fn render_table(
   parsed: document.Document,
   options: Options,
 ) -> String {
-  use <- bool.guard(
+  use <- bool.lazy_guard(
     when: width_cannot_fit(options.width, table_minimum_width(headers, rows)),
-    return: render_table_without_frame(context, headers, rows, parsed, options),
+    return: fn() {
+      render_table_without_frame(context, headers, rows, parsed, options)
+    },
   )
 
   let table_ =
