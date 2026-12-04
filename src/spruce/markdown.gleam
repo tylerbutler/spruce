@@ -614,13 +614,13 @@ fn render_admonition(
   })
 
   let inner_options = subtract_width(options, 2)
-  let header = wrap(header, inner_options.width)
+  let boxed_header = wrap(header, inner_options.width)
   let first_child_id = cache.next_id
   let #(body_text, cache) =
     render_blocks(context, body, parsed, inner_options, cache)
   let content = case body_text {
-    "" -> header
-    body_text -> header <> "\n\n" <> body_text
+    "" -> boxed_header
+    body_text -> boxed_header <> "\n\n" <> body_text
   }
   use <- bool.lazy_guard(
     when: !fits_within(content, options.width, 2),
