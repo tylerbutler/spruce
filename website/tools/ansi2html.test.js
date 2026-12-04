@@ -55,6 +55,22 @@ test("splits captured blocks", () => {
   });
 });
 
+test("captured blocks ignore a final end marker without a newline", () => {
+  assert.deepEqual(convertCapturedBlocks("\u0001end"), {});
+  assert.deepEqual(
+    convertCapturedBlocks("\u0001hero\n\u001b[32mok\u001b[39m\n\n\u0001end"),
+    { hero: '<span style="color:#58c98c">ok</span>' },
+  );
+});
+
+test("captured blocks keep bare marker names with empty bodies", () => {
+  assert.deepEqual(convertCapturedBlocks("\u0001hero"), { hero: "" });
+  assert.deepEqual(convertCapturedBlocks("\u0001 hero \u0001x\u0001end"), {
+    hero: "",
+    x: "",
+  });
+});
+
 test("converts ansi emitted by the generated workbench facade", async () => {
   const workbenchRoot = path.join(
     process.cwd(),
