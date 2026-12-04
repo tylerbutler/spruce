@@ -155,6 +155,7 @@ pub fn render(context: Spruce, table: Table) -> String {
           chars,
           table.row_separators && !hidden,
           0,
+          [],
         )
 
       let lines = case hidden {
@@ -239,11 +240,15 @@ fn resolved_column_widths(
   let natural = natural_column_widths(column_count, headers, rows)
 
   case max_widths {
-    Some(widths) -> cap_widths(natural, widths)
+    Some(widths) -> cap_widths(natural, widths, [])
     None ->
       case table_width {
         Some(width) ->
-          cap_widths(natural, distributed_widths(column_count, width, hidden))
+          cap_widths(
+            natural,
+            distributed_widths(column_count, width, hidden),
+            [],
+          )
         None -> natural
       }
   }
@@ -254,15 +259,18 @@ fn cell_width(cell: String) -> Int {
   width
 }
 
-fn cap_widths(natural: List(Int), caps: List(Int)) -> List(Int) {
+fn cap_widths(
+  natural: List(Int),
+  caps: List(Int),
+  acc: List(Int),
+) -> List(Int) {
   case natural, caps {
-    [], _ -> []
-    [width, ..rest], [] -> [width, ..cap_widths(rest, [])]
-    [width, ..rest], [cap, ..cap_rest] if cap > 0 -> [
-      int.min(width, cap),
-      ..cap_widths(rest, cap_rest)
-    ]
-    [width, ..rest], [_, ..cap_rest] -> [width, ..cap_widths(rest, cap_rest)]
+    [], _ -> list.reverse(acc)
+    [width, ..rest], [] -> cap_widths(rest, [], [width, ..acc])
+    [width, ..rest], [cap, ..cap_rest] if cap > 0 ->
+      cap_widths(rest, cap_rest, [int.min(width, cap), ..acc])
+    [width, ..rest], [_, ..cap_rest] ->
+      cap_widths(rest, cap_rest, [width, ..acc])
   }
 }
 
@@ -367,9 +375,10 @@ fn render_body_rows(
   chars: GridChars,
   row_separators: Bool,
   row_index: Int,
+  acc: List(String),
 ) -> List(String) {
   case rows {
-    [] -> []
+    [] -> list.reverse(acc)
     [row, ..rest] -> {
       let rendered =
         render_row(
@@ -381,25 +390,23 @@ fn render_body_rows(
           Body(row_index),
           chars,
         )
-      let tail =
-        render_body_rows(
-          context,
-          rest,
-          widths,
-          alignments,
-          maybe_style,
-          chars,
-          row_separators,
-          row_index + 1,
-        )
-
-      case row_separators, rest {
-        True, [_, ..] ->
-          rendered
-          |> list.append([render_inner_separator(widths, chars)])
-          |> list.append(tail)
-        _, _ -> rendered |> list.append(tail)
+      let acc = list.fold(rendered, acc, fn(lines, line) { [line, ..lines] })
+      let acc = case row_separators, rest {
+        True, [_, ..] -> [render_inner_separator(widths, chars), ..acc]
+        _, _ -> acc
       }
+
+      render_body_rows(
+        context,
+        rest,
+        widths,
+        alignments,
+        maybe_style,
+        chars,
+        row_separators,
+        row_index + 1,
+        acc,
+      )
     }
   }
 }
@@ -414,7 +421,7 @@ fn render_row(
   chars: GridChars,
 ) -> List(String) {
   let cells =
-    render_cell_lines(context, row, widths, maybe_style, row_context, 0)
+    render_cell_lines(context, row, widths, maybe_style, row_context, 0, [])
   let height = max_cell_height(cells, 1)
 
   render_row_lines(cells, widths, alignments, chars, height, 0, [])
@@ -427,27 +434,26 @@ fn render_cell_lines(
   maybe_style: Option(fn(RowContext, Int) -> style.Style),
   row_context: RowContext,
   col_index: Int,
+  acc: List(List(String)),
 ) -> List(List(String)) {
   case widths {
-    [] -> []
+    [] -> list.reverse(acc)
     [width, ..rest] -> {
       let lines =
-        cell_at(row, col_index)
+        cell_at(row, 0)
         |> wrap_cell(width)
         |> string.split("\n")
         |> list.map(apply_style(_, context, maybe_style, row_context, col_index))
 
-      [
-        lines,
-        ..render_cell_lines(
-          context,
-          row,
-          rest,
-          maybe_style,
-          row_context,
-          col_index + 1,
-        )
-      ]
+      render_cell_lines(
+        context,
+        list.drop(row, 1),
+        rest,
+        maybe_style,
+        row_context,
+        col_index + 1,
+        [lines, ..acc],
+      )
     }
   }
 }
@@ -479,20 +485,18 @@ fn render_row_lines(
     False -> {
       let line =
         chars.border.left
-        <> render_cell_line(
-          cells,
-          widths,
-          alignments,
-          chars.border.right,
-          index,
-          0,
-        )
+        <> render_cell_line(cells, widths, alignments, chars.border.right, [])
         <> chars.border.right
 
-      render_row_lines(cells, widths, alignments, chars, height, index + 1, [
-        line,
-        ..acc
-      ])
+      render_row_lines(
+        list.map(cells, list.drop(_, 1)),
+        widths,
+        alignments,
+        chars,
+        height,
+        index + 1,
+        [line, ..acc],
+      )
     }
   }
 }
@@ -502,43 +506,34 @@ fn render_cell_line(
   widths: List(Int),
   alignments: List(Align),
   separator: String,
-  line_index: Int,
-  col_index: Int,
+  acc: List(String),
 ) -> String {
   case widths {
-    [] -> ""
+    [] -> acc |> list.reverse |> string.concat
     [width, ..rest] -> {
       let content =
-        cell_lines_at(cells, col_index)
-        |> line_at(line_index)
-        |> align_cell(width, alignment_at(alignments, col_index))
+        case cells {
+          [] -> ""
+          [lines, ..] -> cell_at(lines, 0)
+        }
+        |> align_cell(width, case alignments {
+          [] -> Left
+          [alignment, ..] -> alignment
+        })
 
       let inner_separator = case rest {
         [] -> ""
         _ -> separator
       }
 
-      " "
-      <> content
-      <> " "
-      <> inner_separator
-      <> render_cell_line(
-        cells,
+      render_cell_line(
+        list.drop(cells, 1),
         rest,
-        alignments,
+        list.drop(alignments, 1),
         separator,
-        line_index,
-        col_index + 1,
+        [" " <> content <> " " <> inner_separator, ..acc],
       )
     }
-  }
-}
-
-fn alignment_at(alignments: List(Align), index: Int) -> Align {
-  case alignments, index {
-    [], _ -> Left
-    [alignment, ..], 0 -> alignment
-    [_, ..rest], _ -> alignment_at(rest, index - 1)
   }
 }
 
@@ -569,22 +564,6 @@ fn cell_at(row: List(String), index: Int) -> String {
     [], _ -> ""
     [cell, ..], 0 -> cell
     [_, ..rest], _ -> cell_at(rest, index - 1)
-  }
-}
-
-fn cell_lines_at(cells: List(List(String)), index: Int) -> List(String) {
-  case cells, index {
-    [], _ -> []
-    [lines, ..], 0 -> lines
-    [_, ..rest], _ -> cell_lines_at(rest, index - 1)
-  }
-}
-
-fn line_at(lines: List(String), index: Int) -> String {
-  case lines, index {
-    [], _ -> ""
-    [line, ..], 0 -> line
-    [_, ..rest], _ -> line_at(rest, index - 1)
   }
 }
 
@@ -625,7 +604,7 @@ fn render_separator(
   right: String,
   horizontal: String,
 ) -> String {
-  left <> render_separator_cells(widths, mid, right, horizontal)
+  left <> render_separator_cells(widths, mid, right, horizontal, [])
 }
 
 fn render_separator_cells(
@@ -633,9 +612,10 @@ fn render_separator_cells(
   mid: String,
   right: String,
   horizontal: String,
+  acc: List(String),
 ) -> String {
   case widths {
-    [] -> ""
+    [] -> acc |> list.reverse |> string.concat
     [width, ..rest] -> {
       let segment = string.repeat(horizontal, width + 2)
       let separator = case rest {
@@ -643,9 +623,10 @@ fn render_separator_cells(
         _ -> mid
       }
 
-      segment
-      <> separator
-      <> render_separator_cells(rest, mid, right, horizontal)
+      render_separator_cells(rest, mid, right, horizontal, [
+        segment <> separator,
+        ..acc
+      ])
     }
   }
 }

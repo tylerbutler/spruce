@@ -1,4 +1,3 @@
-import gleam/bool
 import gleam/int
 import gleam/list
 import gleam/string
@@ -132,16 +131,18 @@ pub fn render_child_default_behavior_unchanged_test() {
 
 pub fn render_many_siblings_preserves_order_and_count_test() {
   let lines =
-    add_items(item.new(), 1, 2048)
+    add_items(item.new() |> item.kind(item.Ordered), 1, 10_000)
     |> item.render(spruce.no_color(), _)
     |> string.split("\n")
 
-  list.length(lines) |> should.equal(2048)
-  list.first(lines) |> should.equal(Ok("• 1"))
-  list.last(lines) |> should.equal(Ok("• 2048"))
+  list.length(lines) |> should.equal(10_000)
+  list.first(lines) |> should.equal(Ok("1. 1"))
+  list.last(lines) |> should.equal(Ok("10000. 10000"))
 }
 
 fn add_items(items: item.Items, index: Int, last: Int) -> item.Items {
-  use <- bool.guard(when: index > last, return: items)
-  add_items(item.item(items, int.to_string(index)), index + 1, last)
+  case index > last {
+    True -> items
+    False -> add_items(item.item(items, int.to_string(index)), index + 1, last)
+  }
 }
