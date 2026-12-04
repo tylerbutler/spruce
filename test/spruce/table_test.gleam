@@ -1,3 +1,4 @@
+import gleam/int
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -419,4 +420,83 @@ pub fn table_hidden_border_exact_output_test() {
   |> table.border(border.Hidden)
   |> table.render(spruce.no_color(), _)
   |> should.equal(" foo  bar \n x    yy  ")
+}
+
+pub fn table_many_body_rows_preserves_order_and_count_test() {
+  let rows =
+    list.repeat(Nil, 10_000)
+    |> list.index_map(fn(_, index) { [int.to_string(index + 1)] })
+  let lines =
+    table.new()
+    |> table.rows(rows)
+    |> table.render(spruce.no_color(), _)
+    |> string.split("\n")
+
+  list.length(lines) |> should.equal(10_002)
+  lines |> list.drop(1) |> list.first |> should.equal(Ok("│ 1     │"))
+  lines |> list.drop(10_000) |> list.first |> should.equal(Ok("│ 10000 │"))
+}
+
+pub fn table_tall_cell_preserves_line_order_test() {
+  let cell =
+    list.repeat(Nil, 10_000)
+    |> list.index_map(fn(_, index) { int.to_string(index + 1) })
+    |> string.join("\n")
+  let lines =
+    table.new()
+    |> table.rows([[cell, "short"]])
+    |> table.render(spruce.no_color(), _)
+    |> string.split("\n")
+
+  list.length(lines) |> should.equal(10_002)
+  lines |> list.drop(1) |> list.first |> should.equal(Ok("│ 1     │ short │"))
+  lines
+  |> list.drop(10_000)
+  |> list.first
+  |> should.equal(Ok("│ 10000 │       │"))
+}
+
+pub fn table_wide_row_preserves_cells_and_borders_test() {
+  let row = ["a", ..list.repeat("x", 4094)] |> list.append(["z"])
+  let lines =
+    table.new()
+    |> table.rows([row])
+    |> table.column_widths(list.repeat(1, 4096))
+    |> table.column_alignments(list.repeat(table.Right, 4096))
+    |> table.render(spruce.no_color(), _)
+    |> string.split("\n")
+
+  let assert [top, body, bottom] = lines
+  string.split(top, "┬") |> list.length |> should.equal(4096)
+  string.starts_with(top, "┌───┬") |> should.be_true
+  string.ends_with(top, "┬───┐") |> should.be_true
+  string.split(body, "│") |> list.length |> should.equal(4098)
+  string.starts_with(body, "│ a │ x │") |> should.be_true
+  string.ends_with(body, "│ x │ z │") |> should.be_true
+  string.split(bottom, "┴") |> list.length |> should.equal(4096)
+  string.starts_with(bottom, "└───┴") |> should.be_true
+  string.ends_with(bottom, "┴───┘") |> should.be_true
+}
+
+pub fn table_style_indices_and_separators_preserve_multiline_order_test() {
+  table.new()
+  |> table.rows([["a\nb", "c"], ["d", "e\nf"]])
+  |> table.row_separators(True)
+  |> table.style_fn(fn(row, column) {
+    case row, column {
+      table.Body(0), 0 -> style.new() |> style.bold
+      table.Body(1), 1 -> style.new() |> style.italic
+      _, _ -> style.new()
+    }
+  })
+  |> table.render(spruce.with_color_level(spruce.TrueColor), _)
+  |> should.equal(
+    "┌───┬───┐\n"
+    <> "│ \u{001b}[1ma\u{001b}[22m │ c │\n"
+    <> "│ \u{001b}[1mb\u{001b}[22m │   │\n"
+    <> "├───┼───┤\n"
+    <> "│ d │ \u{001b}[3me\u{001b}[23m │\n"
+    <> "│   │ \u{001b}[3mf\u{001b}[23m │\n"
+    <> "└───┴───┘",
+  )
 }

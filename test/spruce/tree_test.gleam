@@ -140,20 +140,68 @@ pub fn render_unicode_override_ignores_ascii_context_test() {
 
 pub fn render_many_siblings_preserves_order_and_count_test() {
   let lines =
-    add_children(tree.root("root"), 1, 2048)
+    add_children(tree.root("root"), 1, 10_000)
     |> tree.render(spruce.no_color(), _)
     |> string.split("\n")
 
-  list.length(lines) |> should.equal(2049)
+  list.length(lines) |> should.equal(10_001)
   lines |> list.drop(1) |> list.first |> should.equal(Ok("├─ 1"))
-  list.last(lines) |> should.equal(Ok("└─ 2048"))
+  list.last(lines) |> should.equal(Ok("└─ 10000"))
+}
+
+pub fn render_table_many_siblings_preserves_order_and_count_test() {
+  let lines =
+    add_children(tree.root("root") |> tree.columns(["value"]), 1, 10_000)
+    |> tree.render_table(spruce.no_color(), _)
+    |> string.split("\n")
+
+  list.length(lines) |> should.equal(10_001)
+  list.first(lines) |> should.equal(Ok("root      value"))
+  lines |> list.drop(1) |> list.first |> should.equal(Ok("├─ 1      1"))
+  list.last(lines) |> should.equal(Ok("└─ 10000  10000"))
+}
+
+pub fn render_table_tall_cell_preserves_continuation_and_order_test() {
+  let cell =
+    list.repeat(Nil, 10_000)
+    |> list.index_map(fn(_, index) { int.to_string(index + 1) })
+    |> string.join("\n")
+  let lines =
+    tree.root("root")
+    |> tree.child(child: tree.root("child\nnext") |> tree.columns([cell]))
+    |> tree.render_table(spruce.no_color(), _)
+    |> string.split("\n")
+
+  list.length(lines) |> should.equal(10_001)
+  lines |> list.drop(1) |> list.first |> should.equal(Ok("└─ child  1"))
+  lines |> list.drop(2) |> list.first |> should.equal(Ok("   next   2"))
+  list.last(lines) |> should.equal(Ok("          10000"))
+}
+
+pub fn render_table_wide_row_preserves_column_order_test() {
+  let columns = ["first", ..list.repeat("x", 4998)] |> list.append(["last"])
+  let rendered =
+    tree.root("root")
+    |> tree.columns(columns)
+    |> tree.render_table(spruce.no_color(), _)
+
+  string.starts_with(rendered, "root  first  x") |> should.be_true
+  string.ends_with(rendered, "x  last") |> should.be_true
+  string.split(rendered, "  ") |> list.length |> should.equal(5001)
 }
 
 fn add_children(parent: tree.Tree, index: Int, last: Int) -> tree.Tree {
-  use <- bool.guard(when: index > last, return: parent)
-  add_children(
-    tree.child(parent, child: tree.root(int.to_string(index))),
-    index + 1,
-    last,
-  )
+  case index > last {
+    True -> parent
+    False ->
+      add_children(
+        tree.child(
+          parent,
+          child: tree.root(int.to_string(index))
+            |> tree.columns([int.to_string(index)]),
+        ),
+        index + 1,
+        last,
+      )
+  }
 }
