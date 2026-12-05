@@ -87,6 +87,8 @@ standalone page. Its changing Gleam source is syntax-highlighted in the browser
 with Expressive Code.
 Its native controls update real ANSI output and runnable public Gleam source
 from the same typed state.
+Box padding is clamped to 0–4 and truncated to a whole number before it enters
+that state, so the preview and copied source use the same integer.
 Copied text uses Gleam string escapes for control characters, quotes, and
 backslashes without changing the values sent to the preview.
 

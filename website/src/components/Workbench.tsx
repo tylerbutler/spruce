@@ -37,6 +37,7 @@ import {
   type WorkbenchNumberControlMetadata,
 } from "../workbench";
 import { highlightWorkbenchSource } from "../workbench/highlight";
+import { parseWorkbenchPadding } from "../workbench/domain";
 import { CopyTextButton, Tabs, TermBar, Terminal } from "./ui";
 
 type ExamplesByKind = {
@@ -582,10 +583,9 @@ function BoxControls({
                     ...example,
                     padding: {
                       ...example.padding,
-                      [side]: clamp(
-                        Number(event.target.value),
-                        metadata.padding.min,
-                        metadata.padding.max,
+                      [side]: parseWorkbenchPadding(
+                        event.target.value,
+                        metadata.padding,
                       ),
                     },
                   })

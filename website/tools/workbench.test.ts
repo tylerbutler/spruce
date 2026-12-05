@@ -7,6 +7,7 @@ import { getWorkbenchPreset } from "../src/workbench/index.ts";
 import { workbenchPresets } from "../src/workbench/registry.ts";
 import { loadWorkbenchAdapter } from "../src/workbench/loadAdapter.ts";
 import { renderWorkbenchSource } from "../src/workbench/source.ts";
+import { parseWorkbenchPadding } from "../src/workbench/domain.ts";
 import { highlightWorkbenchSource } from "../src/workbench/highlight.ts";
 import {
   detectSourceOverflow,
@@ -169,6 +170,48 @@ test("workbench presets stay mapped to source and rendered output", async () => 
         assert.match(result.html, /Module/);
         assert.match(result.html, /spruce\/table/);
         break;
+    }
+  }
+});
+
+test("padding input stores bounded integers shared by source and preview", async () => {
+  const adapter = await loadWorkbenchAdapter();
+  const preset = getWorkbenchPreset("box");
+  const cases = [
+    ["1.5", 1],
+    ["3.9", 3],
+    ["0.9", 0],
+    ["0", 0],
+    ["2", 2],
+    ["4", 4],
+    ["", 0],
+    ["-2", 0],
+    ["-1.5", 0],
+    ["5", 4],
+    ["4.5", 4],
+    ["1e309", 4],
+    ["-1e309", 0],
+    ["not a number", 0],
+  ] as const;
+
+  for (const side of ["top", "right", "bottom", "left"] as const) {
+    for (const [input, expected] of cases) {
+      const value = parseWorkbenchPadding(input, preset.controlMetadata.padding);
+      assert.equal(value, expected, `${side}: ${input}`);
+      assert.ok(Number.isInteger(value));
+      const example = {
+        ...preset.defaultExample,
+        padding: { ...preset.defaultExample.padding, [side]: value },
+      };
+      const source = renderWorkbenchSource(example);
+      assert.ok(source.includes(`${side}: ${expected}`), source);
+      assert.deepEqual(
+        adapter.render(example),
+        adapter.render({
+          ...preset.defaultExample,
+          padding: { ...preset.defaultExample.padding, [side]: expected },
+        }),
+      );
     }
   }
 });
