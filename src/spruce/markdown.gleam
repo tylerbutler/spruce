@@ -411,11 +411,17 @@ fn render_code(
   options: Options,
 ) -> String {
   let title = option_string(language)
+  let name =
+    title
+    |> string.trim_start
+    |> string.to_graphemes
+    |> list.take_while(fn(char) { string.trim(char) != "" })
+    |> string.concat
   let highlighted =
     highlight.highlight_named_with(
       context,
       code: text,
-      name: title,
+      name:,
       theme: options.theme.code,
     )
 
