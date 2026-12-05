@@ -163,6 +163,75 @@ pub fn fenced_code_block_highlight_color_applies_test() {
   should.be_true(string.contains(rendered, "x"))
 }
 
+pub fn fenced_code_metadata_highlights_and_preserves_title_test() -> Nil {
+  let context = spruce.with_color_level(spruce.TrueColor)
+  let options =
+    markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
+  let keyword =
+    style.render(context, highlight.dark_theme().keyword, "let")
+
+  list.each([" ", "\t", "\u{000b}", "\u{000c}", "\u{00a0}"], fn(separator) {
+    let info = "gleam" <> separator <> "title=\"example\""
+    let rendered =
+      markdown.render_with(context, "```" <> info <> "\nlet x = 1\n```", options)
+
+    should.be_true(string.contains(rendered, info))
+    should.be_true(string.contains(rendered, keyword))
+  })
+}
+
+pub fn fenced_code_metadata_narrow_width_keeps_highlighting_test() -> Nil {
+  let context = spruce.with_color_level(spruce.TrueColor)
+  let options =
+    markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
+  let keyword =
+    style.render(context, highlight.dark_theme().keyword, "let")
+
+  list.each([3, 5, 12], fn(width) {
+    let options = options |> markdown.with_width(width)
+    let rendered =
+      markdown.render_with(
+        context,
+        "```gleam title=\"example\"\nlet x = 1\n```",
+        options,
+      )
+    should.be_true(string.contains(rendered, keyword))
+    assert_max_width(rendered, width)
+    case width {
+      12 -> should.be_true(string.contains(rendered, "gleam t"))
+      _ -> should.be_false(string.contains(rendered, "gleam"))
+    }
+  })
+}
+
+pub fn fenced_code_metadata_plain_fallbacks_test() -> Nil {
+  list.each(
+    ["nonsense title=\"gleam\"", "", "   "],
+    fn(info) {
+      let rendered =
+        markdown.render(
+          spruce.with_color_level(spruce.TrueColor),
+          "```" <> info <> "\nlet x = 1\n```",
+        )
+      should.be_true(string.contains(rendered, "let x = 1"))
+      case info {
+        "nonsense title=\"gleam\"" ->
+          should.be_true(string.contains(rendered, info))
+        _ -> Nil
+      }
+    },
+  )
+
+  let rendered =
+    markdown.render(
+      spruce.no_color(),
+      "```gleam title=\"example\"\nlet x = 1\n```",
+    )
+  should.be_true(string.contains(rendered, "gleam title=\"example\""))
+  should.be_true(string.contains(rendered, "let x = 1"))
+  should.be_false(string.contains(rendered, "\u{001b}"))
+}
+
 pub fn fenced_code_multiline_comment_keeps_style_inside_each_content_line_test() {
   let theme = markdown.dark_theme()
   let theme =
