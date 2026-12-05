@@ -167,8 +167,7 @@ pub fn fenced_code_metadata_highlights_and_preserves_title_test() -> Nil {
   let context = spruce.with_color_level(spruce.TrueColor)
   let options =
     markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
-  let keyword =
-    style.render(context, highlight.dark_theme().keyword, "let")
+  let keyword = style.render(context, highlight.dark_theme().keyword, "let")
 
   list.each([" ", "\t", "\u{000b}", "\u{000c}", "\u{00a0}"], fn(separator) {
     let info = "gleam" <> separator <> "title=\"example\""
@@ -184,8 +183,7 @@ pub fn fenced_code_metadata_narrow_width_keeps_highlighting_test() -> Nil {
   let context = spruce.with_color_level(spruce.TrueColor)
   let options =
     markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
-  let keyword =
-    style.render(context, highlight.dark_theme().keyword, "let")
+  let keyword = style.render(context, highlight.dark_theme().keyword, "let")
 
   list.each([3, 5, 12], fn(width) {
     let options = options |> markdown.with_width(width)
@@ -205,22 +203,19 @@ pub fn fenced_code_metadata_narrow_width_keeps_highlighting_test() -> Nil {
 }
 
 pub fn fenced_code_metadata_plain_fallbacks_test() -> Nil {
-  list.each(
-    ["nonsense title=\"gleam\"", "", "   "],
-    fn(info) {
-      let rendered =
-        markdown.render(
-          spruce.with_color_level(spruce.TrueColor),
-          "```" <> info <> "\nlet x = 1\n```",
-        )
-      should.be_true(string.contains(rendered, "let x = 1"))
-      case info {
-        "nonsense title=\"gleam\"" ->
-          should.be_true(string.contains(rendered, info))
-        _ -> Nil
-      }
-    },
-  )
+  list.each(["nonsense title=\"gleam\"", "", "   "], fn(info) {
+    let rendered =
+      markdown.render(
+        spruce.with_color_level(spruce.TrueColor),
+        "```" <> info <> "\nlet x = 1\n```",
+      )
+    should.be_true(string.contains(rendered, "let x = 1"))
+    case info {
+      "nonsense title=\"gleam\"" ->
+        should.be_true(string.contains(rendered, info))
+      _ -> Nil
+    }
+  })
 
   let rendered =
     markdown.render(

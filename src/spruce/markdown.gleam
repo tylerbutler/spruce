@@ -19,6 +19,9 @@
 ////
 //// Ordered lists preserve their starting number, which defaults to 1.
 ////
+//// Fenced code uses the first whitespace-delimited word of its info string
+//// for syntax highlighting and keeps the full info string as its box title.
+////
 //// ## Known limitations
 ////
 //// These are GitHub/Markdown features that are *not* rendered. Most stem from
@@ -408,11 +411,17 @@ fn render_code(
   options: Options,
 ) -> String {
   let title = option_string(language)
+  let name =
+    title
+    |> string.trim_start
+    |> string.to_graphemes
+    |> list.take_while(fn(char) { string.trim(char) != "" })
+    |> string.concat
   let highlighted =
     highlight.highlight_named_with(
       context,
       code: text,
-      name: title,
+      name:,
       theme: options.theme.code,
     )
 
