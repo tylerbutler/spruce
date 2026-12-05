@@ -784,11 +784,9 @@ fn parse_fence_open(line: String) -> Result(Fence, Nil) {
       case marker {
         "`" | "~" -> {
           let length = count_prefix(candidate, marker, 0)
+          let info = string.drop_start(candidate, length)
           use <- bool.guard(
-            when: marker == "`" && string.contains(
-              string.drop_start(candidate, length),
-              "`",
-            ),
+            when: marker == "`" && string.contains(info, "`"),
             return: Error(Nil),
           )
           case length >= 3 {
