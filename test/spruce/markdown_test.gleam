@@ -434,6 +434,62 @@ pub fn astro_directive_multi_paragraph_test() {
   should.be_true(string.contains(rendered, "Second paragraph."))
 }
 
+pub fn astro_directive_close_ends_before_following_paragraph_test() {
+  let context = spruce.no_color()
+  list.each(
+    [
+      markdown.default_options(),
+      markdown.default_options() |> markdown.with_width(12),
+      markdown.default_options() |> markdown.with_width(3),
+    ],
+    fn(options) {
+      let note = markdown.render_with(context, ":::note\ninside\n:::", options)
+      let outside = markdown.render_with(context, "outside", options)
+
+      markdown.render_with(context, ":::note\ninside\n:::\noutside", options)
+      |> should.equal(note <> "\n\n" <> outside)
+    },
+  )
+}
+
+pub fn astro_directive_close_separates_adjacent_directives_test() {
+  let context = spruce.no_color()
+  let note = ":::note\ninside\n:::"
+  let tip = ":::tip\nhelpful\n:::"
+  let expected =
+    markdown.render(context, note) <> "\n\n" <> markdown.render(context, tip)
+
+  markdown.render(context, note <> "\n" <> tip)
+  |> should.equal(expected)
+}
+
+pub fn astro_directive_close_preserves_blank_separated_document_test() {
+  let context = spruce.no_color()
+  let note = ":::note\ninside\n:::"
+  let tip = ":::tip\nhelpful\n:::"
+  let expected =
+    markdown.render(context, note)
+    <> "\n\noutside\n\n"
+    <> markdown.render(context, tip)
+
+  markdown.render(context, note <> "\n\noutside\n\n" <> tip <> "\n\n")
+  |> should.equal(expected)
+}
+
+pub fn astro_directive_close_after_real_fence_ends_before_paragraph_test() {
+  let context = spruce.no_color()
+  list.each(["```", "~~~"], fn(fence) {
+    let note =
+      ":::note\n" <> fence <> "txt\n:::\n" <> fence <> "\nmore body\n:::"
+    let rendered_note = markdown.render(context, note)
+    should.be_true(string.contains(rendered_note, ":::"))
+    should.be_true(string.contains(rendered_note, "more body"))
+
+    markdown.render(context, note <> "\noutside")
+    |> should.equal(rendered_note <> "\n\noutside")
+  })
+}
+
 pub fn astro_directive_inside_fenced_code_stays_literal_test() {
   let rendered =
     markdown.render(

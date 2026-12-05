@@ -736,7 +736,7 @@ fn expand_directive_line(
     }
     True, None ->
       case is_directive_close(line) {
-        True -> DirectiveState(False, None, lines)
+        True -> DirectiveState(False, None, ["", ..lines])
         False -> {
           let next_fence = case is_indented_code_line(line) {
             True -> None
