@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Normalize fractional workbench box padding to bounded whole numbers shared by the preview and copied Gleam source."
