@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Prevent JavaScript stack overflows when rendering large flat tables, lists, and trees, including tall cells and wide rows."

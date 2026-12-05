@@ -1,3 +1,0 @@
-project = "spruce"
-kind = "Performance"
-body = "Avoid exponential repeat rendering of nested Markdown quotes, admonitions, and lists at narrow and unconstrained widths."

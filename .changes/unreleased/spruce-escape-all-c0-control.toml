@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Escape all C0 control characters and DEL in detail values while preserving existing short escapes."
