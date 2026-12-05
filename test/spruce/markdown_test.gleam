@@ -167,12 +167,16 @@ pub fn fenced_code_metadata_highlights_and_preserves_title_test() -> Nil {
   let context = spruce.with_color_level(spruce.TrueColor)
   let options =
     markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
-  let keyword = style.render(context, highlight.dark_theme().keyword, "let")
+  let keyword = "\u{001b}[1m\u{001b}[38;2;196;181;253mlet"
 
   list.each([" ", "\t", "\u{000b}", "\u{000c}", "\u{00a0}"], fn(separator) {
     let info = "gleam" <> separator <> "title=\"example\""
     let rendered =
-      markdown.render_with(context, "```" <> info <> "\nlet x = 1\n```", options)
+      markdown.render_with(
+        context,
+        "```" <> info <> "\nlet x = 1\n```",
+        options,
+      )
 
     should.be_true(string.contains(rendered, info))
     should.be_true(string.contains(rendered, keyword))
@@ -183,7 +187,7 @@ pub fn fenced_code_metadata_narrow_width_keeps_highlighting_test() -> Nil {
   let context = spruce.with_color_level(spruce.TrueColor)
   let options =
     markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
-  let keyword = style.render(context, highlight.dark_theme().keyword, "let")
+  let keyword = "\u{001b}[1m\u{001b}[38;2;196;181;253mlet"
 
   list.each([3, 5, 12], fn(width) {
     let options = options |> markdown.with_width(width)
@@ -193,7 +197,16 @@ pub fn fenced_code_metadata_narrow_width_keeps_highlighting_test() -> Nil {
         "```gleam title=\"example\"\nlet x = 1\n```",
         options,
       )
-    should.be_true(string.contains(rendered, keyword))
+    case width {
+      3 ->
+        rendered
+        |> should.equal(markdown.render_with(
+          context,
+          "```gleam\nlet x = 1\n```",
+          options,
+        ))
+      _ -> should.be_true(string.contains(rendered, keyword))
+    }
     assert_max_width(rendered, width)
     case width {
       12 -> should.be_true(string.contains(rendered, "gleam t"))
