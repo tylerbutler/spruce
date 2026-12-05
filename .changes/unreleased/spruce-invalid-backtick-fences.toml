@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Keep Markdown callouts and directive closing delimiters active after standalone backtick code spans or invalid backtick-fence info strings."

@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Highlight Markdown fenced code when its language is followed by metadata, while keeping the full info string as the displayed title."
