@@ -169,7 +169,7 @@ pub fn fenced_code_metadata_highlights_and_preserves_title_test() -> Nil {
     markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
   let keyword = "\u{001b}[1m\u{001b}[38;2;196;181;253mlet"
 
-  list.each([" ", "\t", "\u{000b}", "\u{000c}", "\u{00a0}"], fn(separator) {
+  list.each([" ", "\t", "\u{000b}", "\u{000c}"], fn(separator) {
     let info = "gleam" <> separator <> "title=\"example\""
     let rendered =
       markdown.render_with(

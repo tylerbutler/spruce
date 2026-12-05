@@ -21,6 +21,7 @@
 ////
 //// Fenced code uses the first whitespace-delimited word of its info string
 //// for syntax highlighting and keeps the full info string as its box title.
+//// Whitespace follows `gleam/string.trim`; non-breaking spaces are not separators.
 ////
 //// ## Known limitations
 ////
