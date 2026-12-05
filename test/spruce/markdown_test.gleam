@@ -502,6 +502,44 @@ pub fn astro_directive_inside_fenced_code_stays_literal_test() {
   should.be_false(string.contains(rendered, "[!NOTE]"))
 }
 
+pub fn invalid_backtick_fence_preserves_following_directives_test() -> Nil {
+  let context = spruce.no_color()
+  let note = ":::note\nhello\n:::"
+  let warning = ":::warning\nbe careful\n:::"
+  let callouts =
+    markdown.render(context, note)
+    <> "\n\n"
+    <> markdown.render(context, warning)
+
+  list.each(["```inline```", "````inline````", "```gleam `meta"], fn(line) {
+    list.each(["", "   "], fn(indent) {
+      let input = indent <> line
+      markdown.render(context, input <> "\n\n" <> note <> "\n" <> warning)
+      |> should.equal(markdown.render(context, input) <> "\n\n" <> callouts)
+    })
+  })
+}
+
+pub fn invalid_backtick_fence_inside_directive_preserves_close_test() -> Nil {
+  let context = spruce.no_color()
+  let note = ":::note\n```inline```\n:::"
+  let expected = markdown.render(context, "> [!NOTE]\n> ```inline```")
+
+  markdown.render(context, note <> "\noutside")
+  |> should.equal(expected <> "\n\noutside")
+}
+
+pub fn tilde_fence_with_backtick_info_preserves_literal_directive_test() -> Nil {
+  let context = spruce.no_color()
+  let code = "~~~txt `meta\n:::note\nliteral\n:::\n~~~~"
+  let note = ":::note\noutside\n:::"
+  let rendered_code = markdown.render(context, code)
+  should.be_true(string.contains(rendered_code, ":::note"))
+
+  markdown.render(context, code <> "\n\n" <> note)
+  |> should.equal(rendered_code <> "\n\n" <> markdown.render(context, note))
+}
+
 pub fn astro_directive_inside_fenced_code_with_indented_fence_marker_stays_literal_test() {
   let rendered =
     markdown.render(
