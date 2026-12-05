@@ -178,8 +178,8 @@ pub fn fenced_code_metadata_highlights_and_preserves_title_test() -> Nil {
         options,
       )
 
-    should.be_true(string.contains(rendered, info))
-    should.be_true(string.contains(rendered, keyword))
+    should.equal(#(info, string.contains(rendered, info)), #(info, True))
+    should.equal(#(info, string.contains(rendered, keyword)), #(info, True))
   })
 }
 
