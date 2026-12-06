@@ -212,11 +212,18 @@ pub fn highlight_named_with(
 }
 
 /// Highlight code with a resolved language and explicit theme.
+///
+/// The `code:`, `language:`, and `theme:` labels are optional; positional calls
+/// keep the same argument order.
+///
+/// ```gleam
+/// highlight.highlight_with(context, code: code, language: language, theme: theme)
+/// ```
 pub fn highlight_with(
   context: Spruce,
-  code: String,
-  language: Language,
-  theme: Theme,
+  code code: String,
+  language language: Language,
+  theme theme: Theme,
 ) -> String {
   use <- bool.guard(when: !spruce.supports_color(context), return: code)
   smalto.to_tokens(code, language.grammar)
