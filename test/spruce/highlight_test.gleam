@@ -120,6 +120,18 @@ pub fn theme_constructors_work_with_language_test() {
   assert_theme(highlight.adaptive_theme())
 }
 
+pub fn resolved_highlight_labels_match_positional_calls_test() -> Nil {
+  let code = "pub fn main() {}"
+  let assert Ok(language) = highlight.language("gleam")
+  let theme = highlight.dark_theme()
+
+  [spruce.no_color(), spruce.with_color_level(spruce.TrueColor)]
+  |> list.each(fn(context) {
+    highlight.highlight_with(context, theme:, language:, code:)
+    |> should.equal(highlight.highlight_with(context, code, language, theme))
+  })
+}
+
 pub fn named_custom_theme_path_works_test() {
   let code = "let x = 1"
 
