@@ -85,12 +85,14 @@ pub fn style_fn(
   Table(..table, style_fn: Some(style_fn))
 }
 
-/// Constrain the overall table to a maximum visual width.
+/// Set a target visual width for the overall table.
 ///
 /// The available width after visible borders and cell padding is distributed
-/// evenly across columns. Cells that exceed their column width are wrapped with
-/// `spruce/align.wrap`.
-/// A grapheme wider than its wrap limit expands the grid to keep it aligned.
+/// evenly across columns. Each column's width limit is at least one cell, so a
+/// narrow target can produce a wider table. Cells that exceed their column width
+/// are wrapped with `spruce/align.wrap`.
+/// A grapheme wider than its wrap limit is preserved and expands the grid to
+/// keep it aligned, which can also make the table wider than the target.
 pub fn width(table: Table, width: Int) -> Table {
   Table(..table, width: Some(non_negative(width)), column_widths: None)
 }

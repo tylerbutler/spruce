@@ -27,8 +27,8 @@ for now.
 
 ## High-level architecture
 
-- `src/spruce.gleam` — the `Spruce` context: detection + the two pieces of
-  state every render function consults (color level and indent depth). Color
+- `src/spruce.gleam` — the `Spruce` context: detection + four state fields
+  (color level, terminal background, symbol mode, and indent depth). Color
   level and stream detection are delegated to the `tty` package; styling escape
   codes come from `gleam_community_ansi`. spruce itself has **no FFI**.
 - Public modules (`src/spruce/*`):
@@ -40,8 +40,8 @@ for now.
   - `border` — `Border`/`BorderChars` glyph sets shared by `box` and `table`
   - `box` — one builder for boxed and styled blocks (title, padding, margin,
     sizing, alignment, per-side borders)
-  - `table`, `items`, `tree` — structured output
-  - `severity`, `details`, `line`, `message` — status lines; `severity`
+  - `table`, `item`, `tree` — structured output
+  - `severity`, `detail`, `line`, `message` — status lines; `severity`
     owns the single prefix `Formatter`, `message` is sugar for the seven
     common one-liners
   - `output` — buffered composition, `group`, `stream_group`, and `title`
@@ -53,11 +53,13 @@ for now.
 - **Pure string builders, explicit context.** Core render functions are
   `Spruce -> … -> String`. No global state, no IO in the core path (a thin
   `print_*` convenience layer may wrap `gleam/io`).
-- **Color gating is centralized in the context.** Functions emit plain text when
-  `color_level(sp) == NoColor`; downgrade to the nearest representable color
-  rather than emitting unsupported sequences.
+- **Color gating is centralized in the context.** When
+  `color_level(sp) == NoColor`, Spruce adds no ANSI styling; it does not strip
+  escape sequences from caller-supplied strings or formatter output. Otherwise,
+  downgrade to the nearest representable color rather than emitting unsupported
+  sequences.
 - **Indentation lives in the context, not in global state.** Block-producing
-  functions (`message.*`, `box.*`, `line`, `table`, `items`, `tree`, group
+  functions (`message.*`, `box.*`, `line`, `table`, `item`, `tree`, group
   titles) prepend `spruce.indent_prefix(sp)`; inline functions (`style`,
   `symbol`, `align`) do not. `output.group`/`output.stream_group` hand the body
   a `spruce.indented` context.
