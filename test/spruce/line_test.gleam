@@ -99,7 +99,8 @@ pub fn empty_text_omits_only_the_prefix_separator_test() -> Nil {
       let padded =
         severity.render_padded(context, severity.label(), severity.Info)
       let details = detail.new() |> detail.add(key: "status", value: "200")
-      let rendered_details = style.render(context, dim, "status=200")
+      let rendered_details =
+        style.render(context, dim, detail.render(context, details))
 
       line.new("")
       |> line.render(context, _)

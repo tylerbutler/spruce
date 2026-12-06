@@ -28,8 +28,8 @@
 //// streaming grouping that writes as work happens and can return a value, use
 //// `stream_group` or `stream_group_with` instead.
 
-import gleam/io
 import gleam/int
+import gleam/io
 import gleam/list
 import gleam/string
 import spruce.{type Spruce}

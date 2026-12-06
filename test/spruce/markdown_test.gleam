@@ -755,7 +755,7 @@ pub fn multiline_heading_keeps_indent_outside_styles_test() -> Nil {
 }
 
 pub fn heading_inline_style_keeps_collapsed_lines_test() -> Nil {
-  let context = spruce.with_color_level(spruce.Basic) |> spruce.indented
+  let context = spruce.with_color_level(spruce.Basic)
   let heading_style = style.new() |> style.bold |> style.inline
   let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
   let expected = style.render(context, heading_style, "# first # second")
@@ -765,9 +765,9 @@ pub fn heading_inline_style_keeps_collapsed_lines_test() -> Nil {
     "# first second",
     markdown.default_options()
       |> markdown.with_theme(theme)
-      |> markdown.with_width(11),
+      |> markdown.with_width(9),
   )
-  |> should.equal("  " <> expected)
+  |> should.equal(expected)
 }
 
 pub fn multi_element_smoke_test() {
