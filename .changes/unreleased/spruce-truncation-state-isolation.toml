@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Prevent truncated text from leaking zero-width suffix characters or opening terminal controls, and close styles and hyperlinks in clipped ellipses."
