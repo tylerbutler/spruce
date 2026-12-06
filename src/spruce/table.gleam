@@ -90,6 +90,7 @@ pub fn style_fn(
 /// The available width after visible borders and cell padding is distributed
 /// evenly across columns. Cells that exceed their column width are wrapped with
 /// `spruce/align.wrap`.
+/// A grapheme wider than its wrap limit expands the grid to keep it aligned.
 pub fn width(table: Table, width: Int) -> Table {
   Table(..table, width: Some(non_negative(width)), column_widths: None)
 }
@@ -98,6 +99,7 @@ pub fn width(table: Table, width: Int) -> Table {
 ///
 /// Widths less than one are ignored. Columns without a corresponding configured
 /// width use their natural content width.
+/// A grapheme wider than its wrap limit expands the grid to keep it aligned.
 pub fn column_widths(table: Table, widths: List(Int)) -> Table {
   Table(..table, column_widths: Some(widths), width: None)
 }
@@ -135,7 +137,7 @@ pub fn render(context: Spruce, table: Table) -> String {
         border.Hidden -> True
         _ -> False
       }
-      let widths =
+      let wrap_widths =
         resolved_column_widths(
           column_count,
           table.headers,
@@ -144,11 +146,19 @@ pub fn render(context: Spruce, table: Table) -> String {
           table.column_widths,
           hidden,
         )
+      let headers = wrap_row(table.headers, wrap_widths)
+      let rows = list.map(table.rows, wrap_row(_, wrap_widths))
+      let widths =
+        list.zip(
+          wrap_widths,
+          natural_column_widths(column_count, headers, rows),
+        )
+        |> list.map(fn(pair) { int.max(pair.0, pair.1) })
       let chars = grid_chars(table.border)
       let body =
         render_body_rows(
           context,
-          table.rows,
+          rows,
           widths,
           table.alignments,
           table.style_fn,
@@ -162,7 +172,7 @@ pub fn render(context: Spruce, table: Table) -> String {
         True ->
           render_header_plain(
             context,
-            table.headers,
+            headers,
             widths,
             table.alignments,
             table.style_fn,
@@ -173,7 +183,7 @@ pub fn render(context: Spruce, table: Table) -> String {
           [render_top(widths, chars)]
           |> list.append(render_header(
             context,
-            table.headers,
+            headers,
             widths,
             table.alignments,
             table.style_fn,
@@ -438,10 +448,9 @@ fn render_cell_lines(
 ) -> List(List(String)) {
   case widths {
     [] -> list.reverse(acc)
-    [width, ..rest] -> {
+    [_, ..rest] -> {
       let lines =
         cell_at(row, 0)
-        |> wrap_cell(width)
         |> string.split("\n")
         |> list.map(apply_style(_, context, maybe_style, row_context, col_index))
 
@@ -456,6 +465,11 @@ fn render_cell_lines(
       )
     }
   }
+}
+
+fn wrap_row(row: List(String), widths: List(Int)) -> List(String) {
+  list.zip(row, widths)
+  |> list.map(fn(pair) { wrap_cell(pair.0, pair.1) })
 }
 
 fn wrap_cell(cell: String, width: Int) -> String {
