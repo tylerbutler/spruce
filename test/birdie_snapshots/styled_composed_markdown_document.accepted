@@ -6,7 +6,7 @@ test_name: styled_markdown_document_test
 ---
 \x1b[1m\x1b[37m#·Build·\x1b[3mreport\x1b[23m\x1b[39m\x1b[22m
 
-A·\x1b[1mready·build·with·nested·\x1b[3m\x1b[22m\x1b[23m
+A·\x1b[1mready·build·with·nested\x1b[22m
 \x1b[1m\x1b[3memphasis\x1b[23m·inside\x1b[22m·is·available.
 
 \x1b[37m┃\x1b[39m·\x1b[3mReview·\x1b[1mthe·wrapped·output\x1b[22m\x1b[23m

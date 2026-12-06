@@ -20,7 +20,7 @@ pub fn wrapped_heading_emphasis_preserves_outer_style_test() {
     markdown.default_options() |> markdown.with_width(22),
   )
   |> should.equal(
-    "\u{001b}[1m\u{001b}[37m# Heading with \u{001b}[3m\u{001b}[23m\u{001b}[22m\u{001b}[39m\n"
+    "\u{001b}[1m\u{001b}[37m# Heading with\u{001b}[22m\u{001b}[39m\n"
     <> "\u{001b}[1m\u{001b}[37m# \u{001b}[3memphasis that wraps\u{001b}[23m\u{001b}[22m\u{001b}[39m\n"
     <> "\u{001b}[1m\u{001b}[37m# \u{001b}[3macross\u{001b}[23m lines here\u{001b}[39m\u{001b}[22m",
   )
