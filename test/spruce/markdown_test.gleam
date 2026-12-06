@@ -715,9 +715,7 @@ pub fn thematic_break_rule_test() {
 }
 
 pub fn thematic_break_uses_ascii_mode_and_requested_width_test() -> Nil {
-  let context =
-    spruce.no_color()
-    |> spruce.with_symbol_mode(spruce.Ascii)
+  let context = spruce.no_color() |> spruce.with_symbol_mode(spruce.Ascii)
 
   markdown.render(context, "---")
   |> should.equal("----------------------------------------")
