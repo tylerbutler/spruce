@@ -733,7 +733,10 @@ pub fn multiline_heading_keeps_indent_outside_styles_test() -> Nil {
     fn(level) {
       let context = spruce.with_color_level(level) |> spruce.indented
       let heading_style =
-        style.new() |> style.bold |> style.underline |> style.bg(style.Red)
+        style.new()
+        |> style.bold
+        |> style.underline
+        |> style.bg(style.Red)
       let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
       let rendered =
         markdown.render_with(
