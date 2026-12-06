@@ -68,6 +68,11 @@ type SgrReset {
   ResetActive
 }
 
+type DroppedControls {
+  PreserveControls
+  PreserveActiveResets
+}
+
 /// A position used for horizontal or vertical alignment.
 pub type Pos {
   Start
@@ -380,8 +385,10 @@ pub fn size(text: String) -> #(Int, Int) {
 ///
 /// ANSI escape sequences do not count toward the width and are never split.
 /// Open SGR styles and OSC 8 hyperlinks are closed before the ellipsis.
+/// Discarded text cannot introduce styles, hyperlinks, or other controls.
 /// If `ellipsis` is wider than `width`, the ellipsis itself is visibly
-/// truncated to fit. Widths less than or equal to zero return an empty string.
+/// truncated to fit and its open styles and hyperlinks are closed.
+/// Widths less than or equal to zero return an empty string.
 pub fn truncate(
   text: String,
   width width: Int,
@@ -392,10 +399,21 @@ pub fn truncate(
   let ellipsis_width = visual_length(ellipsis)
 
   case ellipsis_width >= width {
-    True -> take_visible(ellipsis, width)
+    True -> {
+      let controls = case ellipsis_width == width {
+        True -> PreserveControls
+        False -> PreserveActiveResets
+      }
+      let #(cropped, state) = take_visible_with_state(ellipsis, width, controls)
+      cropped <> close_terminal(state, ResetAll)
+    }
     False -> {
       let #(cropped, state) =
-        take_visible_with_state(text, width - ellipsis_width)
+        take_visible_with_state(
+          text,
+          width - ellipsis_width,
+          PreserveActiveResets,
+        )
       cropped <> close_terminal(state, ResetAll) <> ellipsis
     }
   }
@@ -479,6 +497,7 @@ fn wrap_pieces(
               tokens,
               width - current_width,
               True,
+              PreserveControls,
               current,
               state,
             )
@@ -865,20 +884,17 @@ fn tokenize_loop(
   }
 }
 
-fn take_visible(text: String, width: Int) -> String {
-  let #(taken, _) = take_visible_with_state(text, int.max(0, width))
-  taken
-}
-
 fn take_visible_with_state(
   text: String,
   width: Int,
+  dropped_controls: DroppedControls,
 ) -> #(String, TerminalState) {
   let #(taken, state) =
     take_visible_loop(
       tokenize(text),
       int.max(0, width),
       True,
+      dropped_controls,
       [],
       TerminalState([], ""),
     )
@@ -889,31 +905,77 @@ fn take_visible_loop(
   tokens: List(Token),
   remaining: Int,
   accepting: Bool,
+  dropped_controls: DroppedControls,
   acc: List(String),
   state: TerminalState,
 ) -> #(List(String), TerminalState) {
   case tokens {
     [] -> #(acc, state)
-    [Control(control), ..rest] ->
+    [Control(control), ..rest] -> {
+      let next_state = update_terminal(state, control)
+      let #(acc, state) = case
+        accepting
+        && remaining > 0
+        || dropped_controls == PreserveControls
+        || is_terminal_reset(control)
+        && next_state != state
+      {
+        True -> #([control, ..acc], next_state)
+        False -> #(acc, state)
+      }
       take_visible_loop(
         rest,
         remaining,
         accepting,
-        [control, ..acc],
-        update_terminal(state, control),
+        dropped_controls,
+        acc,
+        state,
       )
+    }
     [Visible(text, token_width, _), ..rest] ->
-      case token_width == 0 || accepting && token_width <= remaining {
+      case accepting && token_width <= remaining {
         True ->
           take_visible_loop(
             rest,
             remaining - token_width,
             accepting,
+            dropped_controls,
             [text, ..acc],
             state,
           )
-        False -> take_visible_loop(rest, remaining, False, acc, state)
+        False ->
+          take_visible_loop(
+            rest,
+            remaining,
+            False,
+            dropped_controls,
+            acc,
+            state,
+          )
       }
+  }
+}
+
+fn is_terminal_reset(control: String) -> Bool {
+  case
+    string.starts_with(control, "\u{001b}[") && string.ends_with(control, "m")
+  {
+    True ->
+      control
+      |> string.drop_start(2)
+      |> string.drop_end(1)
+      |> string.split(";")
+      |> list.all(fn(parameter) {
+        case parameter {
+          "" | "4:0" -> True
+          _ ->
+            case sgr_code(parameter) {
+              0 | 10 | 22 | 23 | 24 | 25 | 27 | 28 | 29 | 39 | 49 | 59 -> True
+              _ -> False
+            }
+        }
+      })
+    False -> is_hyperlink_close(control)
   }
 }
 
@@ -997,13 +1059,7 @@ fn update_sgr_parameter(
   settings: List(SgrSetting),
   parameter: String,
 ) -> List(SgrSetting) {
-  let code =
-    parameter
-    |> string.split(":")
-    |> list.first
-    |> result.unwrap("")
-    |> int.parse
-    |> result.unwrap(-1)
+  let code = sgr_code(parameter)
   case code {
     0 -> []
     4 if parameter == "4:0" -> remove_sgr(settings, Underline)
@@ -1021,6 +1077,15 @@ fn update_sgr_parameter(
     _ if code > 0 -> set_sgr(settings, sgr_category(code), parameter)
     _ -> settings
   }
+}
+
+fn sgr_code(parameter: String) -> Int {
+  parameter
+  |> string.split(":")
+  |> list.first
+  |> result.unwrap("")
+  |> int.parse
+  |> result.unwrap(-1)
 }
 
 fn sgr_category(code: Int) -> SgrCategory {

@@ -269,6 +269,121 @@ pub fn truncate_trims_wide_ellipsis_to_fit_test() {
   |> should.equal("..")
 }
 
+pub fn truncate_discards_zero_width_suffix_graphemes_test() -> Nil {
+  align.truncate("abcdef\u{200b}\u{0301}xyz", width: 4, ellipsis: "…")
+  |> should.equal("abc…")
+  align.truncate("ab\u{200b}cdef", width: 3, ellipsis: "…")
+  |> should.equal("ab\u{200b}…")
+  align.truncate("e\u{0301}日\u{200b}xyz", width: 2, ellipsis: "…")
+  |> should.equal("e\u{0301}…")
+}
+
+pub fn truncate_discards_suffix_opening_controls_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[0m"),
+      #("\u{001b}[2J", ""),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(control, close) = pair
+      align.truncate("abc" <> control <> "def", width: 2, ellipsis: "…")
+      |> should.equal("a…")
+      align.truncate(control <> "abc", width: 1, ellipsis: "")
+      |> should.equal(control <> "a" <> close)
+    },
+  )
+}
+
+pub fn truncate_suffix_controls_cannot_replace_retained_state_test() -> Nil {
+  let opening = "\u{001b}[1;31m"
+  list.each(
+    ["\u{001b}[32m", "\u{001b}[39;32m", "\u{001b}[39;32;39m"],
+    fn(control) {
+      align.truncate(opening <> "abcdef" <> control, width: 2, ellipsis: "…")
+      |> should.equal(opening <> "a\u{001b}[0m…")
+    },
+  )
+  align.truncate(opening <> "abcdef\u{001b}[39m", width: 2, ellipsis: "…")
+  |> should.equal(opening <> "a\u{001b}[39m\u{001b}[0m…")
+}
+
+pub fn truncate_discards_controls_at_exact_cutoff_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[0m"),
+      #("\u{001b}[2J", ""),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(control, close) = pair
+      align.truncate("a" <> control <> "bc", width: 2, ellipsis: ".")
+      |> should.equal("a.")
+      align.truncate("a" <> control <> "bc", width: 1, ellipsis: "")
+      |> should.equal("a")
+      align.truncate("abcdef", width: 2, ellipsis: "ab" <> control <> "c")
+      |> should.equal("ab")
+      align.truncate("abcdef", width: 2, ellipsis: "ab" <> control)
+      |> should.equal("ab" <> control <> close)
+    },
+  )
+}
+
+pub fn truncate_preserves_leading_zero_numeric_resets_test() -> Nil {
+  list.each(
+    [
+      #("31", "039"),
+      #("31", "00039"),
+      #("31", "000"),
+      #("1;2", "022"),
+      #("4:3", "024"),
+      #("48;2;0;0;0", "049"),
+      #("58:5:0", "059"),
+    ],
+    fn(pair) {
+      let #(style, reset) = pair
+      let opening = "\u{001b}[" <> style <> "m"
+      let closing = "\u{001b}[" <> reset <> "m"
+      align.truncate(opening <> "abcdef" <> closing, width: 4, ellipsis: ".")
+      |> should.equal(opening <> "abc" <> closing <> ".")
+      align.truncate(
+        opening <> "abc" <> closing <> "def",
+        width: 4,
+        ellipsis: ".",
+      )
+      |> should.equal(opening <> "abc" <> closing <> ".")
+    },
+  )
+}
+
+pub fn truncate_closes_clipped_styled_ellipsis_test() -> Nil {
+  list.each(["31", "4:3", "38;2;0;0;0", ";38:2::0:0:0"], fn(parameters) {
+    let opening = "\u{001b}[" <> parameters <> "m"
+    align.truncate("abcdef", width: 2, ellipsis: opening <> "...\u{001b}[0m")
+    |> should.equal(opening <> "..\u{001b}[0m")
+    align.truncate("abcdef", width: 2, ellipsis: opening <> "..")
+    |> should.equal(opening <> "..\u{001b}[0m")
+  })
+  let open = "\u{001b}]8;;https://example.com\u{0007}"
+  let close = "\u{001b}]8;;\u{001b}\\"
+  align.truncate("abcdef", width: 2, ellipsis: open <> "..." <> close)
+  |> should.equal(open <> ".." <> close)
+}
+
+pub fn truncate_boundary_behavior_is_unchanged_test() -> Nil {
+  let styled = "\u{001b}[31mab"
+  align.truncate(styled, width: 2, ellipsis: "…")
+  |> should.equal(styled)
+  list.each([0, -1], fn(width) {
+    align.truncate(styled, width: width, ellipsis: "\u{001b}[32m...")
+    |> should.equal("")
+  })
+  align.truncate("abcdef", width: 2, ellipsis: "\u{001b}[31;;39m...")
+  |> should.equal("\u{001b}[31;;39m..")
+}
+
 pub fn truncate_uses_bmp_emoji_width_test() {
   align.truncate("✅done", width: 3, ellipsis: "…")
   |> should.equal("✅…")
