@@ -714,6 +714,48 @@ pub fn thematic_break_rule_test() {
   |> should.equal("────────────────────────────────────────")
 }
 
+pub fn thematic_break_uses_ascii_mode_and_requested_width_test() -> Nil {
+  let context =
+    spruce.no_color()
+    |> spruce.with_symbol_mode(spruce.Ascii)
+
+  markdown.render(context, "---")
+  |> should.equal("----------------------------------------")
+  markdown.render_with(
+    context |> spruce.indented,
+    "---",
+    markdown.default_options() |> markdown.with_width(8),
+  )
+  |> should.equal("  ------")
+}
+
+pub fn multiline_heading_styles_close_before_continuation_indent_test() -> Nil {
+  list.each(
+    [spruce.Basic, spruce.Ansi256, spruce.TrueColor],
+    fn(level) {
+      let context = spruce.with_color_level(level) |> spruce.indented
+      let heading_style =
+        style.new() |> style.bold |> style.underline |> style.bg(style.Red)
+      let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
+      let rendered =
+        markdown.render_with(
+          context,
+          "# first second",
+          markdown.default_options()
+            |> markdown.with_theme(theme)
+            |> markdown.with_width(11),
+        )
+
+      rendered
+      |> string.split("\n")
+      |> list.map(align.visual_length)
+      |> should.equal([9, 10])
+      assert_all_lines_indented(rendered, "  \u{001b}")
+      should.equal(rendered, align.wrap(rendered, 11))
+    },
+  )
+}
+
 pub fn multi_element_smoke_test() {
   let markdown_text =
     "# Title\n\nText with [a link](https://example.com).\n\n> quote\n\n| A |\n| - |\n| B |\n\n- item\n\n```txt\ncode\n```"
