@@ -575,6 +575,56 @@ pub fn wrap_does_not_close_categories_already_reset_test() {
   |> should.equal(opening <> reset <> "a\u{001b}[22m\n\u{001b}[1mb\u{001b}[22m")
 }
 
+pub fn wrap_closes_and_reopens_colon_sgr_parameters_test() -> Nil {
+  list.each(
+    [
+      #("4:3", "24"),
+      #("4:2", "24"),
+      #("38:5:0", "39"),
+      #("38:2::0:0:0", "39"),
+      #("48:5:0", "49"),
+      #("48:2:0:0:0:0", "49"),
+      #("58:5:0", "59"),
+      #("58:2::0:0:0", "59"),
+    ],
+    fn(pair) {
+      let #(parameters, reset) = pair
+      let opening = "\u{001b}[" <> parameters <> "m"
+      let closing = "\u{001b}[" <> reset <> "m"
+      list.each(["ab", "a b", "a\nb"], fn(text) {
+        align.wrap(opening <> text <> "\u{001b}[0m", 1)
+        |> should.equal(
+          opening <> "a" <> closing <> "\n" <> opening <> "b\u{001b}[0m",
+        )
+      })
+      align.wrap(opening <> "ab", 1)
+      |> should.equal(
+        opening <> "a" <> closing <> "\n" <> opening <> "b" <> closing,
+      )
+    },
+  )
+}
+
+pub fn wrap_colon_underline_replacement_and_reset_test() -> Nil {
+  let opening = "\u{001b}[4:3;4:2m"
+  align.wrap(opening <> "ab", 1)
+  |> should.equal(opening <> "a\u{001b}[24m\n\u{001b}[4:2mb\u{001b}[24m")
+
+  list.each(["4:0", "24"], fn(reset) {
+    let opening = "\u{001b}[1;4:3;" <> reset <> "m"
+    align.wrap(opening <> "ab", 1)
+    |> should.equal(opening <> "a\u{001b}[22m\n\u{001b}[1mb\u{001b}[22m")
+  })
+}
+
+pub fn truncate_closes_colon_sgr_before_ellipsis_test() -> Nil {
+  list.each(["4:3", "38:2::0:0:0", "48:5:0", "58:5:0"], fn(parameters) {
+    let opening = "\u{001b}[" <> parameters <> "m"
+    align.truncate(opening <> "abcdef", width: 4, ellipsis: ".")
+    |> should.equal(opening <> "abc\u{001b}[0m.")
+  })
+}
+
 pub fn wrap_closes_bold_and_dim_with_one_reset_test() {
   let opening = "\u{001b}[1;2m"
   align.wrap(opening <> "ab", 1)
@@ -714,6 +764,9 @@ pub fn wrap_empty_compound_parameters_reset_in_order_test() -> Nil {
       #("1;;32", "\u{001b}[32m", "\u{001b}[39m"),
       #("31;", "", ""),
       #(";;", "", ""),
+      #(";4:3", "\u{001b}[4:3m", "\u{001b}[24m"),
+      #("4:3;;38:2::0:0:0", "\u{001b}[38:2::0:0:0m", "\u{001b}[39m"),
+      #("38:5:0;", "", ""),
     ],
     fn(parameters) {
       let #(compound, reopening, closing) = parameters

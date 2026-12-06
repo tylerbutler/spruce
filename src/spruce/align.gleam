@@ -410,6 +410,7 @@ pub fn truncate(
 /// Unknown SGR settings require a full reset, which can cancel outer styles.
 /// Explicit resets in the input are preserved, including full resets.
 /// Empty SGR parameters reset all styles, including in compound sequences.
+/// Colon subparameters are preserved when reopening underline and color styles.
 /// Bold and dim remain active together until SGR 22 or a full reset clears both.
 /// Words longer than `width` are hard-wrapped at visible column boundaries.
 /// Spaces that cause an automatic wrap are discarded without adding blank
@@ -996,9 +997,16 @@ fn update_sgr_parameter(
   settings: List(SgrSetting),
   parameter: String,
 ) -> List(SgrSetting) {
-  let code = parameter |> int.parse |> result.unwrap(-1)
+  let code =
+    parameter
+    |> string.split(":")
+    |> list.first
+    |> result.unwrap("")
+    |> int.parse
+    |> result.unwrap(-1)
   case code {
     0 -> []
+    4 if parameter == "4:0" -> remove_sgr(settings, Underline)
     22 -> settings |> remove_sgr(Bold) |> remove_sgr(Dim)
     23 -> remove_sgr(settings, Italic)
     24 -> remove_sgr(settings, Underline)
@@ -1025,6 +1033,9 @@ fn sgr_category(code: Int) -> SgrCategory {
     7 -> Inverse
     8 -> Conceal
     9 -> Strike
+    38 -> Foreground
+    48 -> Background
+    58 -> UnderlineColor
     _ ->
       case True {
         _ if code >= 11 && code <= 19 -> Font

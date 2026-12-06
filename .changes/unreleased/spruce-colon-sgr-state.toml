@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Close and reopen colon-form ANSI underline and color styles at wrapped line boundaries, and close them before truncation ellipses, so padding and borders do not inherit these styles."
