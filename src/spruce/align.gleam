@@ -409,6 +409,7 @@ pub fn truncate(
 /// unrelated styles applied around the wrapped output remain active.
 /// Unknown SGR settings require a full reset, which can cancel outer styles.
 /// Explicit resets in the input are preserved, including full resets.
+/// Empty SGR parameters reset all styles, including in compound sequences.
 /// Bold and dim remain active together until SGR 22 or a full reset clears both.
 /// Words longer than `width` are hard-wrapped at visible column boundaries.
 /// Spaces that cause an automatic wrap are discarded without adding blank
@@ -950,8 +951,7 @@ fn update_sgr(
 ) -> List(SgrSetting) {
   case parameters {
     [] -> settings
-    [""] -> []
-    ["0", ..rest] -> update_sgr([], rest)
+    ["", ..rest] | ["0", ..rest] -> update_sgr([], rest)
     ["38", mode, red, green, blue, ..rest] if mode == "2" ->
       update_sgr(
         set_sgr(
