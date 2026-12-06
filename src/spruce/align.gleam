@@ -400,12 +400,20 @@ pub fn truncate(
 
   case ellipsis_width >= width {
     True -> {
-      let #(cropped, state) = take_visible_with_state(ellipsis, width)
+      let controls = case ellipsis_width == width {
+        True -> PreserveControls
+        False -> PreserveActiveResets
+      }
+      let #(cropped, state) = take_visible_with_state(ellipsis, width, controls)
       cropped <> close_terminal(state, ResetAll)
     }
     False -> {
       let #(cropped, state) =
-        take_visible_with_state(text, width - ellipsis_width)
+        take_visible_with_state(
+          text,
+          width - ellipsis_width,
+          PreserveActiveResets,
+        )
       cropped <> close_terminal(state, ResetAll) <> ellipsis
     }
   }
@@ -879,13 +887,14 @@ fn tokenize_loop(
 fn take_visible_with_state(
   text: String,
   width: Int,
+  dropped_controls: DroppedControls,
 ) -> #(String, TerminalState) {
   let #(taken, state) =
     take_visible_loop(
       tokenize(text),
       int.max(0, width),
       True,
-      PreserveActiveResets,
+      dropped_controls,
       [],
       TerminalState([], ""),
     )
@@ -906,6 +915,7 @@ fn take_visible_loop(
       let next_state = update_terminal(state, control)
       let #(acc, state) = case
         accepting
+        && remaining > 0
         || dropped_controls == PreserveControls
         || is_terminal_reset(control)
         && next_state != state
@@ -957,21 +967,12 @@ fn is_terminal_reset(control: String) -> Bool {
       |> string.split(";")
       |> list.all(fn(parameter) {
         case parameter {
-          ""
-          | "0"
-          | "4:0"
-          | "10"
-          | "22"
-          | "23"
-          | "24"
-          | "25"
-          | "27"
-          | "28"
-          | "29"
-          | "39"
-          | "49"
-          | "59" -> True
-          _ -> False
+          "" | "4:0" -> True
+          _ ->
+            case sgr_code(parameter) {
+              0 | 10 | 22 | 23 | 24 | 25 | 27 | 28 | 29 | 39 | 49 | 59 -> True
+              _ -> False
+            }
         }
       })
     False -> is_hyperlink_close(control)
@@ -1058,13 +1059,7 @@ fn update_sgr_parameter(
   settings: List(SgrSetting),
   parameter: String,
 ) -> List(SgrSetting) {
-  let code =
-    parameter
-    |> string.split(":")
-    |> list.first
-    |> result.unwrap("")
-    |> int.parse
-    |> result.unwrap(-1)
+  let code = sgr_code(parameter)
   case code {
     0 -> []
     4 if parameter == "4:0" -> remove_sgr(settings, Underline)
@@ -1082,6 +1077,15 @@ fn update_sgr_parameter(
     _ if code > 0 -> set_sgr(settings, sgr_category(code), parameter)
     _ -> settings
   }
+}
+
+fn sgr_code(parameter: String) -> Int {
+  parameter
+  |> string.split(":")
+  |> list.first
+  |> result.unwrap("")
+  |> int.parse
+  |> result.unwrap(-1)
 }
 
 fn sgr_category(code: Int) -> SgrCategory {

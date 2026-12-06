@@ -309,6 +309,55 @@ pub fn truncate_suffix_controls_cannot_replace_retained_state_test() -> Nil {
   |> should.equal(opening <> "a\u{001b}[39m\u{001b}[0m…")
 }
 
+pub fn truncate_discards_controls_at_exact_cutoff_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[0m"),
+      #("\u{001b}[2J", ""),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(control, close) = pair
+      align.truncate("a" <> control <> "bc", width: 2, ellipsis: ".")
+      |> should.equal("a.")
+      align.truncate("a" <> control <> "bc", width: 1, ellipsis: "")
+      |> should.equal("a")
+      align.truncate("abcdef", width: 2, ellipsis: "ab" <> control <> "c")
+      |> should.equal("ab")
+      align.truncate("abcdef", width: 2, ellipsis: "ab" <> control)
+      |> should.equal("ab" <> control <> close)
+    },
+  )
+}
+
+pub fn truncate_preserves_leading_zero_numeric_resets_test() -> Nil {
+  list.each(
+    [
+      #("31", "039"),
+      #("31", "00039"),
+      #("31", "000"),
+      #("1;2", "022"),
+      #("4:3", "024"),
+      #("48;2;0;0;0", "049"),
+      #("58:5:0", "059"),
+    ],
+    fn(pair) {
+      let #(style, reset) = pair
+      let opening = "\u{001b}[" <> style <> "m"
+      let closing = "\u{001b}[" <> reset <> "m"
+      align.truncate(opening <> "abcdef" <> closing, width: 4, ellipsis: ".")
+      |> should.equal(opening <> "abc" <> closing <> ".")
+      align.truncate(
+        opening <> "abc" <> closing <> "def",
+        width: 4,
+        ellipsis: ".",
+      )
+      |> should.equal(opening <> "abc" <> closing <> ".")
+    },
+  )
+}
+
 pub fn truncate_closes_clipped_styled_ellipsis_test() -> Nil {
   list.each(["31", "4:3", "38;2;0;0;0", ";38:2::0:0:0"], fn(parameters) {
     let opening = "\u{001b}[" <> parameters <> "m"
