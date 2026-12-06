@@ -163,6 +163,7 @@ pub fn margin(
 }
 
 /// Constrain content to a visual width, wrapping with `spruce/align.wrap`.
+/// A width of zero or less disables the width constraint.
 pub fn width(box: Box, width: Int) -> Box {
   Box(..box, width: Some(non_negative(width)))
 }
