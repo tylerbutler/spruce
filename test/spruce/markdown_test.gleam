@@ -728,33 +728,30 @@ pub fn thematic_break_uses_ascii_mode_and_requested_width_test() -> Nil {
 }
 
 pub fn multiline_heading_keeps_indent_outside_styles_test() -> Nil {
-  list.each(
-    [spruce.Basic, spruce.Ansi256, spruce.TrueColor],
-    fn(level) {
-      let context = spruce.with_color_level(level) |> spruce.indented
-      let heading_style =
-        style.new()
-        |> style.bold
-        |> style.underline
-        |> style.bg(style.Red)
-      let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
-      let rendered =
-        markdown.render_with(
-          context,
-          "# first second",
-          markdown.default_options()
-            |> markdown.with_theme(theme)
-            |> markdown.with_width(11),
-        )
+  list.each([spruce.Basic, spruce.Ansi256, spruce.TrueColor], fn(level) {
+    let context = spruce.with_color_level(level) |> spruce.indented
+    let heading_style =
+      style.new()
+      |> style.bold
+      |> style.underline
+      |> style.bg(style.Red)
+    let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
+    let rendered =
+      markdown.render_with(
+        context,
+        "# first second",
+        markdown.default_options()
+          |> markdown.with_theme(theme)
+          |> markdown.with_width(11),
+      )
 
-      rendered
-      |> string.split("\n")
-      |> list.map(align.visual_length)
-      |> should.equal([9, 10])
-      assert_all_lines_indented(rendered, "  \u{001b}")
-      should.equal(rendered, align.wrap(rendered, 11))
-    },
-  )
+    rendered
+    |> string.split("\n")
+    |> list.map(align.visual_length)
+    |> should.equal([9, 10])
+    assert_all_lines_indented(rendered, "  \u{001b}")
+    should.equal(rendered, align.wrap(rendered, 11))
+  })
 }
 
 pub fn multi_element_smoke_test() {
