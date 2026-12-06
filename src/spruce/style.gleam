@@ -52,6 +52,8 @@ pub type Color {
   BrightWhite
   Rgb(r: Int, g: Int, b: Int)
   Hex(value: Int)
+  /// Indices are clamped to 0..255. Under `TrueColor`, indices 0..15 retain
+  /// the terminal's palette through indexed escapes; 16..255 convert to RGB.
   Ansi256(index: Int)
   Complete(ansi: Color, ansi256: Color, truecolor: Color)
   Adaptive(light: Color, dark: Color)
@@ -384,8 +386,10 @@ fn render_fg_ansi256(
   index: Int,
   color_level: spruce.ColorLevel,
 ) -> String {
+  let index = clamp_ansi256_index(index)
   let rgb = ansi256_to_rgb(index)
   case color_level {
+    spruce.TrueColor if index < 16 -> render_fg_ansi256_sequence(text, index)
     spruce.TrueColor -> ansi.hex(text, rgb_to_hex(rgb))
     spruce.Ansi256 -> render_fg_ansi256_sequence(text, index)
     spruce.Basic | spruce.NoColor ->
@@ -398,8 +402,10 @@ fn render_bg_ansi256(
   index: Int,
   color_level: spruce.ColorLevel,
 ) -> String {
+  let index = clamp_ansi256_index(index)
   let rgb = ansi256_to_rgb(index)
   case color_level {
+    spruce.TrueColor if index < 16 -> render_bg_ansi256_sequence(text, index)
     spruce.TrueColor -> ansi.bg_hex(text, rgb_to_hex(rgb))
     spruce.Ansi256 -> render_bg_ansi256_sequence(text, index)
     spruce.Basic | spruce.NoColor ->

@@ -1,3 +1,4 @@
+import gleam/int
 import gleam/list
 import gleam/string
 import gleam_community/ansi
@@ -252,6 +253,76 @@ pub fn render_ansi256_fg_uses_256_color_sequence_test() {
     "x",
   )
   |> should.equal("\u{001b}[38;5;200mx\u{001b}[39m")
+}
+
+pub fn render_ansi256_palette_boundaries_across_color_levels_test() -> Nil {
+  list.each(
+    [
+      #(0, "0;0;0", "30", "40"),
+      #(15, "255;255;255", "97", "107"),
+      #(16, "0;0;0", "30", "40"),
+      #(200, "255;0;215", "95", "105"),
+    ],
+    fn(sample) {
+      let #(index, rgb, basic_fg, basic_bg) = sample
+      let indexed = "5;" <> int.to_string(index)
+      let truecolor = case index < 16 {
+        True -> indexed
+        False -> "2;" <> rgb
+      }
+      list.each(
+        [
+          #(spruce.TrueColor, "38;" <> truecolor, "48;" <> truecolor),
+          #(spruce.Ansi256, "38;" <> indexed, "48;" <> indexed),
+          #(spruce.Basic, basic_fg, basic_bg),
+        ],
+        fn(sample) {
+          let #(level, foreground, background) = sample
+          let context = spruce.with_color_level(level)
+          style.render(
+            context,
+            style.new() |> style.fg(style.Ansi256(index)),
+            "x",
+          )
+          |> should.equal("\u{001b}[" <> foreground <> "mx\u{001b}[39m")
+          style.render(
+            context,
+            style.new() |> style.bg(style.Ansi256(index)),
+            "x",
+          )
+          |> should.equal("\u{001b}[" <> background <> "mx\u{001b}[49m")
+        },
+      )
+      style.render(
+        spruce.no_color(),
+        style.new()
+          |> style.fg(style.Ansi256(index))
+          |> style.bg(style.Ansi256(index)),
+        "x",
+      )
+      |> should.equal("x")
+    },
+  )
+}
+
+pub fn render_truecolor_palette_colors_restore_after_inner_resets_test() -> Nil {
+  let context = spruce.with_color_level(spruce.TrueColor)
+  style.render(
+    context,
+    style.new() |> style.fg(style.Ansi256(0)),
+    "before " <> ansi.red("inner") <> " after",
+  )
+  |> should.equal(
+    "\u{001b}[38;5;0mbefore \u{001b}[31minner\u{001b}[38;5;0m after\u{001b}[39m",
+  )
+  style.render(
+    context,
+    style.new() |> style.bg(style.Ansi256(15)),
+    "before " <> ansi.bg_red("inner") <> " after",
+  )
+  |> should.equal(
+    "\u{001b}[48;5;15mbefore \u{001b}[41minner\u{001b}[48;5;15m after\u{001b}[49m",
+  )
 }
 
 pub fn render_ansi256_fg_clamps_low_index_test() {

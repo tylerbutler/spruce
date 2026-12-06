@@ -41,6 +41,35 @@ pub fn simple_formatter_no_color_test() {
   |> should.equal("DEBUG")
 }
 
+pub fn icons_do_not_change_non_label_formatter_output_test() -> Nil {
+  list.each(
+    [
+      severity.badge(),
+      severity.simple(),
+      severity.custom(fn(level, _context) { severity.to_string(level) }, 12),
+    ],
+    fn(formatter) {
+      list.each([False, True], fn(enabled) {
+        let toggled = severity.icons(formatter, enabled)
+        severity.target_width(toggled)
+        |> should.equal(severity.target_width(formatter))
+        list.each(
+          [spruce.NoColor, spruce.Basic, spruce.Ansi256, spruce.TrueColor],
+          fn(level) {
+            let context = spruce.with_color_level(level)
+            list.each(all_severities, fn(value) {
+              severity.render(context, toggled, value)
+              |> should.equal(severity.render(context, formatter, value))
+              severity.render_padded(context, toggled, value)
+              |> should.equal(severity.render_padded(context, formatter, value))
+            })
+          },
+        )
+      })
+    },
+  )
+}
+
 pub fn padded_label_formatter_uses_visual_width_test() {
   severity.render_padded(spruce.no_color(), severity.label(), severity.Info)
   |> should.equal("ℹ︎ info      ")
