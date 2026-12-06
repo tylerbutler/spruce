@@ -699,6 +699,65 @@ pub fn wrap_full_reset_clears_bold_and_dim_test() {
   })
 }
 
+pub fn wrap_empty_compound_parameter_resets_bold_before_word_wrap_test() -> Nil {
+  let assert [_, second] =
+    align.wrap("\u{001b}[1mhi \u{001b}[;31mworld\u{001b}[0m", 5)
+    |> string.split("\n")
+
+  second |> should.equal("\u{001b}[31mworld\u{001b}[0m")
+}
+
+pub fn wrap_empty_compound_parameters_reset_in_order_test() -> Nil {
+  list.each(
+    [
+      #(";31", "\u{001b}[31m", "\u{001b}[39m"),
+      #("1;;32", "\u{001b}[32m", "\u{001b}[39m"),
+      #("31;", "", ""),
+      #(";;", "", ""),
+    ],
+    fn(parameters) {
+      let #(compound, reopening, closing) = parameters
+      let opening = "\u{001b}[1;2;3m\u{001b}[" <> compound <> "m"
+      list.each(["ab", "a b", "a\nb"], fn(text) {
+        align.wrap(opening <> text, 1)
+        |> should.equal(
+          opening <> "a" <> closing <> "\n" <> reopening <> "b" <> closing,
+        )
+      })
+    },
+  )
+}
+
+pub fn wrap_empty_reset_preserves_zero_extended_color_channels_test() -> Nil {
+  list.each(
+    [
+      #("38;5;0", "39"),
+      #("38;2;0;0;0", "39"),
+      #("48;5;0", "49"),
+      #("48;2;0;0;0", "49"),
+      #("58;5;0", "59"),
+      #("58;2;0;0;0", "59"),
+    ],
+    fn(parameters) {
+      let #(color, reset) = parameters
+      let opening = "\u{001b}[1m\u{001b}[;" <> color <> "m"
+      let reopening = "\u{001b}[" <> color <> "m"
+      let closing = "\u{001b}[" <> reset <> "m"
+      align.wrap(opening <> "ab", 1)
+      |> should.equal(
+        opening <> "a" <> closing <> "\n" <> reopening <> "b" <> closing,
+      )
+    },
+  )
+}
+
+pub fn truncate_empty_compound_reset_does_not_add_a_full_reset_test() -> Nil {
+  let text = "\u{001b}[1mab\u{001b}[31;;39m"
+
+  align.truncate(text <> "cdef", width: 4, ellipsis: ".")
+  |> should.equal(text <> "c.")
+}
+
 pub fn wrap_can_enable_either_attribute_after_intensity_reset_test() {
   list.each(["1", "2"], fn(parameter) {
     let opening = "\u{001b}[" <> parameter <> "m"

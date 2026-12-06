@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Treat empty parameters in compound ANSI SGR sequences as full resets when wrapping and truncating text, so cleared styles are not reopened."
