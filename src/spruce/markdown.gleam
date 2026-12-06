@@ -390,8 +390,10 @@ fn render_heading(
     Some(_) | None -> line_with_marker
   }
 
-  spruce.indent_prefix(context)
-  <> style.render(context, heading_style(options.theme, level), line)
+  let line = style.render(context, heading_style(options.theme, level), line)
+  line
+  |> align.wrap(int.max(1, max_line_width(line)))
+  |> indent_rendered(spruce.indent_prefix(context))
 }
 
 fn render_paragraph(
@@ -1145,13 +1147,17 @@ fn render_table_cells(
 }
 
 fn render_rule(context: Spruce, options: Options) -> String {
+  let glyph = case spruce.symbol_mode(context) {
+    spruce.Ascii -> "-"
+    spruce.Unicode -> "─"
+  }
   let width = case options.width {
     Some(width) if width > 0 -> width
     Some(_) | None -> 40
   }
 
   spruce.indent_prefix(context)
-  <> style.render(context, options.theme.rule, string.repeat("─", width))
+  <> style.render(context, options.theme.rule, string.repeat(glyph, width))
 }
 
 fn render_html_block(context: Spruce, raw: String, options: Options) -> String {
