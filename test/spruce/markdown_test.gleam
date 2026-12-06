@@ -20,9 +20,9 @@ pub fn wrapped_heading_emphasis_preserves_outer_style_test() {
     markdown.default_options() |> markdown.with_width(22),
   )
   |> should.equal(
-    "\u{001b}[1m\u{001b}[37m# Heading with \u{001b}[3m\u{001b}[23m\n"
-    <> "# \u{001b}[3memphasis that wraps\u{001b}[23m\n"
-    <> "# \u{001b}[3macross\u{001b}[23m lines here\u{001b}[39m\u{001b}[22m",
+    "\u{001b}[1m\u{001b}[37m# Heading with \u{001b}[3m\u{001b}[23m\u{001b}[22m\u{001b}[39m\n"
+    <> "\u{001b}[1m\u{001b}[37m# \u{001b}[3memphasis that wraps\u{001b}[23m\u{001b}[22m\u{001b}[39m\n"
+    <> "\u{001b}[1m\u{001b}[37m# \u{001b}[3macross\u{001b}[23m lines here\u{001b}[39m\u{001b}[22m",
   )
 }
 
@@ -712,6 +712,62 @@ pub fn gfm_table_column_alignment_test() {
 pub fn thematic_break_rule_test() {
   markdown.render(spruce.no_color(), "---")
   |> should.equal("────────────────────────────────────────")
+}
+
+pub fn thematic_break_uses_ascii_mode_and_requested_width_test() -> Nil {
+  let context = spruce.no_color() |> spruce.with_symbol_mode(spruce.Ascii)
+
+  markdown.render(context, "---")
+  |> should.equal("----------------------------------------")
+  markdown.render_with(
+    context |> spruce.indented,
+    "---",
+    markdown.default_options() |> markdown.with_width(8),
+  )
+  |> should.equal("  ------")
+}
+
+pub fn multiline_heading_keeps_indent_outside_styles_test() -> Nil {
+  list.each([spruce.Basic, spruce.Ansi256, spruce.TrueColor], fn(level) {
+    let context = spruce.with_color_level(level) |> spruce.indented
+    let heading_style =
+      style.new()
+      |> style.bold
+      |> style.underline
+      |> style.bg(style.Red)
+    let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
+    let rendered =
+      markdown.render_with(
+        context,
+        "# first second",
+        markdown.default_options()
+          |> markdown.with_theme(theme)
+          |> markdown.with_width(11),
+      )
+
+    rendered
+    |> string.split("\n")
+    |> list.map(align.visual_length)
+    |> should.equal([9, 10])
+    assert_all_lines_indented(rendered, "  \u{001b}")
+    should.equal(rendered, align.wrap(rendered, 11))
+  })
+}
+
+pub fn heading_inline_style_keeps_collapsed_lines_test() -> Nil {
+  let context = spruce.with_color_level(spruce.Basic)
+  let heading_style = style.new() |> style.bold |> style.inline
+  let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
+  let expected = style.render(context, heading_style, "# first # second")
+
+  markdown.render_with(
+    context,
+    "# first second",
+    markdown.default_options()
+      |> markdown.with_theme(theme)
+      |> markdown.with_width(9),
+  )
+  |> should.equal(expected)
 }
 
 pub fn multi_element_smoke_test() {

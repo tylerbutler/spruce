@@ -28,10 +28,12 @@
 //// streaming grouping that writes as work happens and can return a value, use
 //// `stream_group` or `stream_group_with` instead.
 
+import gleam/int
 import gleam/io
 import gleam/list
 import gleam/string
 import spruce.{type Spruce}
+import spruce/align
 import spruce/style
 import spruce/symbol
 
@@ -117,15 +119,28 @@ pub fn stream_group_with(
 
 /// Render a group title block (styled marker + title), the same block that
 /// `group` and `stream_group` emit. Every non-empty line uses the context
-/// indentation.
+/// indentation, outside the title's styles.
 pub fn title(context: Spruce, heading: String) -> String {
   let marker = symbol.status(spruce.symbol_mode(context), symbol.Arrow)
   let line = case spruce.supports_color(context) {
     False -> marker <> " " <> heading
-    True ->
-      style.render(context, style.hashed(heading), marker)
-      <> " "
-      <> style.render(context, style.new() |> style.bold, heading)
+    True -> {
+      let styled_heading =
+        heading
+        |> string.split("\n")
+        |> list.map(fn(line) {
+          case line {
+            "" -> ""
+            _ -> style.render(context, style.new() |> style.bold, line)
+          }
+        })
+        |> string.join("\n")
+      let line =
+        style.render(context, style.hashed(heading), marker)
+        <> " "
+        <> styled_heading
+      align.wrap(line, int.max(1, align.size(line).0))
+    }
   }
 
   indent_rendered(line, spruce.indent_prefix(context))
