@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Keep table borders and cells aligned when a grapheme is wider than its column wrap limit, without changing how other text wraps."

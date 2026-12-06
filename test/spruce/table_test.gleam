@@ -220,6 +220,74 @@ pub fn table_column_widths_wrap_multiline_rows_test() {
   )
 }
 
+pub fn table_grid_preserves_graphemes_wider_than_wrap_limit_test() {
+  list.each(
+    [table.new() |> table.column_widths([1]), table.new() |> table.width(5)],
+    fn(options) {
+      let rendered =
+        options
+        |> table.rows([["日"], ["x"]])
+        |> table.render(spruce.no_color(), _)
+
+      rendered
+      |> string.split("\n")
+      |> list.map(align.visual_length)
+      |> should.equal([6, 6, 6, 6])
+      rendered
+      |> should.equal("┌────┐\n" <> "│ 日 │\n" <> "│ x  │\n" <> "└────┘")
+    },
+  )
+}
+
+pub fn table_overwide_grid_keeps_header_and_body_wrap_limits_test() {
+  let rendered =
+    table.new()
+    |> table.headers(["\u{001b}[31m日\u{001b}[39m", "ab"])
+    |> table.rows([[], ["xy", "日\nz"], ["x"]])
+    |> table.column_widths([1, 1])
+    |> table.column_alignments([table.Right, table.Center])
+    |> table.row_separators(True)
+    |> table.render(spruce.no_color(), _)
+
+  rendered
+  |> should.equal(
+    "┌────┬────┐\n"
+    <> "│ \u{001b}[31m日\u{001b}[39m │ a  │\n"
+    <> "│    │ b  │\n"
+    <> "├────┼────┤\n"
+    <> "│    │    │\n"
+    <> "├────┼────┤\n"
+    <> "│  x │ 日 │\n"
+    <> "│  y │ z  │\n"
+    <> "├────┼────┤\n"
+    <> "│  x │    │\n"
+    <> "└────┴────┘",
+  )
+  rendered
+  |> string.split("\n")
+  |> list.map(align.visual_length)
+  |> should.equal(list.repeat(11, 11))
+}
+
+pub fn hidden_table_overwide_grid_keeps_wrap_limits_test() {
+  list.each(
+    [table.new() |> table.column_widths([1]), table.new() |> table.width(3)],
+    fn(options) {
+      let rendered =
+        options
+        |> table.border(border.Hidden)
+        |> table.rows([["日"], ["xy"]])
+        |> table.render(spruce.no_color(), _)
+
+      rendered |> should.equal(" 日 \n x  \n y  ")
+      rendered
+      |> string.split("\n")
+      |> list.map(align.visual_length)
+      |> should.equal([4, 4, 4])
+    },
+  )
+}
+
 pub fn table_width_distributes_column_caps_test() {
   table.new()
   |> table.headers(["A", "B"])
