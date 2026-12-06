@@ -727,7 +727,7 @@ pub fn thematic_break_uses_ascii_mode_and_requested_width_test() -> Nil {
   |> should.equal("  ------")
 }
 
-pub fn multiline_heading_styles_close_before_continuation_indent_test() -> Nil {
+pub fn multiline_heading_keeps_indent_outside_styles_test() -> Nil {
   list.each(
     [spruce.Basic, spruce.Ansi256, spruce.TrueColor],
     fn(level) {
