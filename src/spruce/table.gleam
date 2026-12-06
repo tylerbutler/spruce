@@ -117,6 +117,7 @@ pub fn column_alignments(table: Table, alignments: List(Align)) -> Table {
 ///
 /// Junctions are exact for Normal, Rounded, Thick, and Double. Other border
 /// styles approximate junctions from their edge characters.
+/// Inner vertical dividers use the left edge character.
 pub fn border(table: Table, border: Border) -> Table {
   Table(..table, border: border)
 }
@@ -501,7 +502,7 @@ fn render_row_lines(
     False -> {
       let line =
         chars.border.left
-        <> render_cell_line(cells, widths, alignments, chars.border.right, [])
+        <> render_cell_line(cells, widths, alignments, chars.border.left, [])
         <> chars.border.right
 
       render_row_lines(

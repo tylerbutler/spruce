@@ -71,7 +71,9 @@ pub fn custom(
   Formatter(kind: Custom(render), icons: False, mode: None, target_width:)
 }
 
-/// Enable or disable icons for formatters that support them.
+/// Enable or disable icons for `label()` formatters.
+/// This does not change the output or target width of `badge()`, `simple()`,
+/// or `custom()` formatters.
 pub fn icons(formatter: Formatter, enabled: Bool) -> Formatter {
   case formatter.kind {
     Label ->

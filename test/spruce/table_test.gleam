@@ -426,6 +426,36 @@ pub fn table_rounded_border_style_test() {
   )
 }
 
+pub fn table_custom_border_uses_left_glyph_for_inner_dividers_test() -> Nil {
+  table.new()
+  |> table.border(
+    border.Custom(border.BorderChars(
+      top: "-",
+      bottom: "=",
+      left: "[",
+      right: "]",
+      top_left: "+",
+      top_right: "+",
+      bottom_left: "+",
+      bottom_right: "+",
+    )),
+  )
+  |> table.headers(["A", "B", "C"])
+  |> table.rows([["a\nb", "c", "d"], ["e"]])
+  |> table.row_separators(True)
+  |> table.render(spruce.no_color(), _)
+  |> should.equal(
+    "+-----------+\n"
+    <> "[ A [ B [ C ]\n"
+    <> "[-----------]\n"
+    <> "[ a [ c [ d ]\n"
+    <> "[ b [   [   ]\n"
+    <> "[-----------]\n"
+    <> "[ e [   [   ]\n"
+    <> "+===========+",
+  )
+}
+
 pub fn table_thick_border_style_test() {
   table.new()
   |> table.headers(["A", "B"])
