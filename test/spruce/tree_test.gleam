@@ -136,6 +136,54 @@ pub fn render_with_receives_layout_information_test() {
   |> should.equal("0:0:True root\n├─ 3:1:False first\n└─ 3:1:True last")
 }
 
+pub fn custom_prefixes_keep_width_depth_and_sibling_guides_test() -> Nil {
+  tree.root("root")
+  |> tree.child(
+    child: tree.root("first")
+    |> tree.child(child: tree.root("nested\nnext")),
+  )
+  |> tree.child(child: tree.root("last"))
+  |> tree.branches(tree.BranchChars(
+    branch_mid: "日 ",
+    branch_last: "> ",
+    pipe: "\u{001b}[32m|\u{001b}[39m ",
+    blank: ".",
+  ))
+  |> tree.render_with(
+    spruce.no_color() |> spruce.indented,
+    _,
+    fn(label, width, depth, last) {
+      let expected = case label {
+        "root" -> #(2, 0, True)
+        "first" -> #(5, 1, False)
+        "nested\nnext" -> #(6, 2, True)
+        _ -> #(4, 1, True)
+      }
+      #(width, depth, last) |> should.equal(expected)
+      label
+    },
+  )
+  |> should.equal(
+    "  root\n"
+    <> "  日 first\n"
+    <> "  \u{001b}[32m|\u{001b}[39m > nested\n"
+    <> "  \u{001b}[32m|\u{001b}[39m .next\n"
+    <> "  > last",
+  )
+}
+
+pub fn render_table_ragged_columns_keep_later_widths_test() -> Nil {
+  tree.root("r")
+  |> tree.columns(["root"])
+  |> tree.child(child: tree.root("a"))
+  |> tree.child(child: tree.root("b") |> tree.columns(["x", "wide", "end"]))
+  |> tree.child(child: tree.root("c") |> tree.columns(["long", "y"]))
+  |> tree.render_table(spruce.no_color(), _)
+  |> should.equal(
+    "r     root\n" <> "├─ a\n" <> "├─ b  x     wide  end\n" <> "└─ c  long  y",
+  )
+}
+
 pub fn render_table_aligns_tree_labels_and_columns_test() {
   tree.root("PACKAGE")
   |> tree.columns(["VERSION", "LICENCE"])

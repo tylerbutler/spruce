@@ -158,6 +158,12 @@ pub fn render(context: Spruce, table: Table) -> String {
         )
         |> list.map(fn(pair) { int.max(pair.0, pair.1) })
       let chars = grid_chars(table.border)
+      let inner_separator = case
+        !hidden && { table.row_separators || !list.is_empty(headers) }
+      {
+        True -> render_inner_separator(widths, chars)
+        False -> ""
+      }
       let body =
         render_body_rows(
           context,
@@ -167,6 +173,7 @@ pub fn render(context: Spruce, table: Table) -> String {
           table.style_fn,
           chars,
           table.row_separators && !hidden,
+          inner_separator,
           0,
           [],
         )
@@ -192,13 +199,15 @@ pub fn render(context: Spruce, table: Table) -> String {
             table.style_fn,
             chars,
             body,
+            inner_separator,
           ))
           |> list.append(body)
           |> list.append([render_bottom(widths, chars)])
       }
 
+      let indent = spruce.indent_prefix(context)
       lines
-      |> list.map(fn(line) { spruce.indent_prefix(context) <> line })
+      |> list.map(fn(line) { indent <> line })
       |> string.join("\n")
     }
   }
@@ -215,30 +224,21 @@ fn natural_column_widths(
   headers: List(String),
   rows: List(List(String)),
 ) -> List(Int) {
-  column_widths_loop(0, column_count, headers, rows, [])
+  list.fold([headers, ..rows], list.repeat(0, column_count), fn(widths, row) {
+    column_widths_loop(row, widths, [])
+  })
 }
 
 fn column_widths_loop(
-  index: Int,
-  column_count: Int,
-  headers: List(String),
-  rows: List(List(String)),
+  row: List(String),
+  widths: List(Int),
   acc: List(Int),
 ) -> List(Int) {
-  case index >= column_count {
-    True -> list.reverse(acc)
-    False -> {
-      let header_width = cell_at(headers, index) |> cell_width
-      let row_width =
-        rows
-        |> list.map(fn(row) { cell_at(row, index) |> cell_width })
-        |> list.fold(header_width, int.max)
-
-      column_widths_loop(index + 1, column_count, headers, rows, [
-        row_width,
-        ..acc
-      ])
-    }
+  case row, widths {
+    [], _ -> list.fold(acc, widths, fn(tail, width) { [width, ..tail] })
+    _, [] -> list.reverse(acc)
+    [cell, ..cells], [width, ..rest] ->
+      column_widths_loop(cells, rest, [int.max(width, cell_width(cell)), ..acc])
   }
 }
 
@@ -333,6 +333,7 @@ fn render_header(
   maybe_style: Option(fn(RowContext, Int) -> style.Style),
   chars: GridChars,
   body: List(String),
+  inner_separator: String,
 ) -> List(String) {
   case headers {
     [] -> []
@@ -350,7 +351,7 @@ fn render_header(
 
       case body {
         [] -> header
-        _ -> header |> list.append([render_inner_separator(widths, chars)])
+        _ -> header |> list.append([inner_separator])
       }
     }
   }
@@ -387,6 +388,7 @@ fn render_body_rows(
   maybe_style: Option(fn(RowContext, Int) -> style.Style),
   chars: GridChars,
   row_separators: Bool,
+  inner_separator: String,
   row_index: Int,
   acc: List(String),
 ) -> List(String) {
@@ -405,7 +407,7 @@ fn render_body_rows(
         )
       let acc = list.fold(rendered, acc, fn(lines, line) { [line, ..lines] })
       let acc = case row_separators, rest {
-        True, [_, ..] -> [render_inner_separator(widths, chars), ..acc]
+        True, [_, ..] -> [inner_separator, ..acc]
         _, _ -> acc
       }
 
@@ -417,6 +419,7 @@ fn render_body_rows(
         maybe_style,
         chars,
         row_separators,
+        inner_separator,
         row_index + 1,
         acc,
       )

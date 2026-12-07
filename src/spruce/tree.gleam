@@ -96,7 +96,7 @@ pub fn render_with(
     |> label_lines(base, base, _)
     |> list.reverse
 
-  render_children(tree.children, resolved, 1, [], base, render_label, acc)
+  render_children(tree.children, resolved, 1, "", base, render_label, acc)
   |> list.reverse
   |> string.join("\n")
 }
@@ -111,7 +111,7 @@ pub fn render_table(context: Spruce, tree: Tree) -> String {
   let base = spruce.indent_prefix(context)
   let resolved = resolve_branch_style(context, tree.branch_style)
   let rows =
-    table_child_rows(tree.children, resolved, [], base, [
+    table_child_rows(tree.children, resolved, "", base, [
       TableRow(
         prefix: base,
         follow: base,
@@ -129,7 +129,10 @@ pub fn render_table(context: Spruce, tree: Tree) -> String {
     0 -> render(context, tree)
     _ -> {
       let first_width = first_column_width(rows)
-      let widths = table_column_widths(rows, column_count, 0, [])
+      let widths =
+        list.fold(rows, list.repeat(0, column_count), fn(widths, row) {
+          table_column_widths(row.columns, widths, [])
+        })
 
       rows
       |> list.flat_map(render_table_row(_, first_width, widths))
@@ -142,7 +145,7 @@ fn render_children(
   children: List(Tree),
   branch_style: BranchStyle,
   depth: Int,
-  ancestors: List(Bool),
+  ancestors: String,
   base: String,
   render_label: fn(String, Int, Int, Bool) -> String,
   acc: List(String),
@@ -162,7 +165,7 @@ fn render_ordered_children(
   children: List(Tree),
   branch_style: BranchStyle,
   depth: Int,
-  ancestors: List(Bool),
+  ancestors: String,
   base: String,
   render_label: fn(String, Int, Int, Bool) -> String,
   acc: List(String),
@@ -198,15 +201,15 @@ fn render_node(
   tree: Tree,
   branch_style: BranchStyle,
   depth: Int,
-  ancestors: List(Bool),
+  ancestors: String,
   base: String,
   last: Bool,
   render_label: fn(String, Int, Int, Bool) -> String,
   acc: List(String),
 ) -> List(String) {
-  let ancestor = ancestor_prefix(branch_style, ancestors)
-  let prefix = base <> ancestor <> branch_token(branch_style, last)
-  let follow = base <> ancestor <> ancestor_token(branch_style, last)
+  let prefix = base <> ancestors <> branch_token(branch_style, last)
+  let next_ancestors = ancestors <> ancestor_token(branch_style, last)
+  let follow = base <> next_ancestors
   let label = render_label(tree.label, align.visual_length(prefix), depth, last)
 
   let acc =
@@ -216,7 +219,7 @@ fn render_node(
     tree.children,
     branch_style,
     depth + 1,
-    list.append(ancestors, [last]),
+    next_ancestors,
     base,
     render_label,
     acc,
@@ -237,7 +240,7 @@ fn label_lines(prefix: String, follow: String, label: String) -> List(String) {
 fn table_child_rows(
   children: List(Tree),
   branch_style: BranchStyle,
-  ancestors: List(Bool),
+  ancestors: String,
   base: String,
   acc: List(TableRow),
 ) -> List(TableRow) {
@@ -253,7 +256,7 @@ fn table_child_rows(
 fn table_ordered_child_rows(
   children: List(Tree),
   branch_style: BranchStyle,
-  ancestors: List(Bool),
+  ancestors: String,
   base: String,
   acc: List(TableRow),
 ) -> List(TableRow) {
@@ -277,27 +280,24 @@ fn table_ordered_child_rows(
 fn table_node_rows(
   tree: Tree,
   branch_style: BranchStyle,
-  ancestors: List(Bool),
+  ancestors: String,
   base: String,
   last: Bool,
   acc: List(TableRow),
 ) -> List(TableRow) {
-  let ancestor = ancestor_prefix(branch_style, ancestors)
+  let next_ancestors = ancestors <> ancestor_token(branch_style, last)
   let row =
     TableRow(
-      prefix: base <> ancestor <> branch_token(branch_style, last),
-      follow: base <> ancestor <> ancestor_token(branch_style, last),
+      prefix: base <> ancestors <> branch_token(branch_style, last),
+      follow: base <> next_ancestors,
       label: tree.label,
       columns: tree.columns,
     )
 
-  table_child_rows(
-    tree.children,
-    branch_style,
-    list.append(ancestors, [last]),
-    base,
-    [row, ..acc],
-  )
+  table_child_rows(tree.children, branch_style, next_ancestors, base, [
+    row,
+    ..acc
+  ])
 }
 
 fn render_table_row(
@@ -391,21 +391,15 @@ fn first_column_width(rows: List(TableRow)) -> Int {
 }
 
 fn table_column_widths(
-  rows: List(TableRow),
-  column_count: Int,
-  index: Int,
+  columns: List(String),
+  widths: List(Int),
   acc: List(Int),
 ) -> List(Int) {
-  case index >= column_count {
-    True -> list.reverse(acc)
-    False -> {
-      let width =
-        rows
-        |> list.map(fn(row) { cell_at(row.columns, index) |> cell_width })
-        |> list.fold(0, int.max)
-
-      table_column_widths(rows, column_count, index + 1, [width, ..acc])
-    }
+  case columns, widths {
+    [], _ -> list.fold(acc, widths, fn(tail, width) { [width, ..tail] })
+    _, [] -> list.reverse(acc)
+    [cell, ..cells], [width, ..rest] ->
+      table_column_widths(cells, rest, [int.max(width, cell_width(cell)), ..acc])
   }
 }
 
@@ -419,14 +413,6 @@ fn cell_at(cells: List(String), index: Int) -> String {
     [], _ -> ""
     [cell, ..], 0 -> cell
     [_, ..rest], _ -> cell_at(rest, index - 1)
-  }
-}
-
-fn ancestor_prefix(branch_style: BranchStyle, ancestors: List(Bool)) -> String {
-  case ancestors {
-    [] -> ""
-    [last, ..rest] ->
-      ancestor_token(branch_style, last) <> ancestor_prefix(branch_style, rest)
   }
 }
 

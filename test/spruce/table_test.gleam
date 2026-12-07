@@ -554,6 +554,29 @@ pub fn table_tall_cell_preserves_line_order_test() {
   |> should.equal(Ok("│ 10000 │       │"))
 }
 
+pub fn table_unequal_cells_keep_blank_lines_and_short_row_padding_test() -> Nil {
+  table.new()
+  |> table.headers(["A"])
+  |> table.rows([["a\r\n\nb\n", "xy"], [], ["z", "q", "end"]])
+  |> table.row_separators(True)
+  |> table.column_alignments([table.Right])
+  |> table.render(spruce.no_color() |> spruce.indented, _)
+  |> should.equal(
+    "  ┌───┬────┬─────┐\n"
+    <> "  │ A │    │     │\n"
+    <> "  ├───┼────┼─────┤\n"
+    <> "  │ a │ xy │     │\n"
+    <> "  │   │    │     │\n"
+    <> "  │ b │    │     │\n"
+    <> "  │   │    │     │\n"
+    <> "  ├───┼────┼─────┤\n"
+    <> "  │   │    │     │\n"
+    <> "  ├───┼────┼─────┤\n"
+    <> "  │ z │ q  │ end │\n"
+    <> "  └───┴────┴─────┘",
+  )
+}
+
 pub fn table_wide_row_preserves_cells_and_borders_test() {
   let row = ["a", ..list.repeat("x", 4094)] |> list.append(["z"])
   let lines =
