@@ -245,7 +245,7 @@ pub fn render_with(
     render_blocks(inner, blocks, parsed, options, RenderCache(dict.new(), 0))
   let prefix = fit_rendered_prefix(requested_width, prefix, rendered)
 
-  indent_rendered(rendered, prefix)
+  spruce.indent_rendered(rendered, prefix)
 }
 
 /// Render Markdown with the default options and print it to stdout.
@@ -393,7 +393,7 @@ fn render_heading(
   let line = style.render(context, heading_style(options.theme, level), line)
   line
   |> align.wrap(int.max(1, max_line_width(line)))
-  |> indent_rendered(spruce.indent_prefix(context))
+  |> spruce.indent_rendered(spruce.indent_prefix(context))
 }
 
 fn render_paragraph(
@@ -1480,23 +1480,5 @@ fn list_marker_width(
       |> int.to_string
       |> string.length
       |> fn(digits) { digits + 2 }
-  }
-}
-
-/// Prepend `prefix` to every non-empty line. Empty lines (block separators)
-/// stay empty so the output has no trailing whitespace on blank lines.
-fn indent_rendered(text: String, prefix: String) -> String {
-  case prefix {
-    "" -> text
-    _ ->
-      text
-      |> string.split("\n")
-      |> list.map(fn(line) {
-        case line {
-          "" -> ""
-          _ -> prefix <> line
-        }
-      })
-      |> string.join("\n")
   }
 }

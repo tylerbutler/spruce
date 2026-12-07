@@ -262,7 +262,6 @@ fn is_zero_width(codepoint: Int) -> Bool {
   in_range(codepoint, 0x0300, 0x036f)
   || codepoint == 0x0489
   || in_range(codepoint, 0x200b, 0x200f)
-  || codepoint == 0x200d
   || in_range(codepoint, 0xfe00, 0xfe0f)
   || codepoint == 0xfeff
 }

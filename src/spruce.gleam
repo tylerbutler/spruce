@@ -28,6 +28,7 @@
 //// caller-supplied strings or formatter output.
 //// Use `spruce.with_color_level(spruce.TrueColor)` to force a level.
 
+import gleam/list
 import gleam/string
 import tty
 
@@ -166,6 +167,24 @@ pub fn flat(context: Spruce) -> Spruce {
 /// Block-producing renderers prepend this to every line they emit.
 pub fn indent_prefix(context: Spruce) -> String {
   string.repeat("  ", context.depth)
+}
+
+/// Prepend `prefix` to every non-empty line, preserving blank and trailing lines.
+@internal
+pub fn indent_rendered(text: String, prefix: String) -> String {
+  case prefix {
+    "" -> text
+    _ ->
+      text
+      |> string.split("\n")
+      |> list.map(fn(line) {
+        case line {
+          "" -> ""
+          _ -> prefix <> line
+        }
+      })
+      |> string.join("\n")
+  }
 }
 
 fn to_tty_stream(stream: Stream) -> tty.Stream {

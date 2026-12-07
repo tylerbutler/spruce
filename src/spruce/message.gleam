@@ -20,8 +20,6 @@
 //// }
 //// ```
 
-import gleam/list
-import gleam/string
 import spruce.{type Spruce}
 import spruce/style
 import spruce/symbol
@@ -80,21 +78,5 @@ fn render(
     }
   }
 
-  indent_rendered(prefix <> " " <> text, spruce.indent_prefix(context))
-}
-
-fn indent_rendered(text: String, prefix: String) -> String {
-  case prefix {
-    "" -> text
-    _ ->
-      text
-      |> string.split("\n")
-      |> list.map(fn(line) {
-        case line {
-          "" -> ""
-          _ -> prefix <> line
-        }
-      })
-      |> string.join("\n")
-  }
+  spruce.indent_rendered(prefix <> " " <> text, spruce.indent_prefix(context))
 }

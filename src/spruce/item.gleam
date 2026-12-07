@@ -19,6 +19,7 @@ import gleam/list
 import gleam/string
 import spruce.{type Spruce}
 import spruce/align
+import spruce/symbol
 
 type Enumerator {
   Auto
@@ -215,8 +216,5 @@ fn marker(
 }
 
 fn bullet_marker(context: Spruce) -> String {
-  case spruce.symbol_mode(context) {
-    spruce.Ascii -> "- "
-    spruce.Unicode -> "• "
-  }
+  symbol.status(spruce.symbol_mode(context), symbol.Bullet) <> " "
 }
