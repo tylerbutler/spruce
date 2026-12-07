@@ -297,10 +297,9 @@ fn content_region(
       )
   }
 
+  let foreground = color_style(box.foreground)
   let lines =
-    list.map(placed, fn(line) {
-      style.render(context, color_style(box.foreground), line)
-    })
+    list.map(placed, fn(line) { style.render(context, foreground, line) })
   #(region_width, lines)
 }
 
@@ -333,18 +332,19 @@ fn apply_padding(
   let #(content_width, lines) = region
   let padded_width = content_width + box.padding_left + box.padding_right
   let blank = string.repeat(" ", padded_width)
+  let left = string.repeat(" ", box.padding_left)
+  let right = string.repeat(" ", box.padding_right)
+  let background = background_style(box)
   let body =
     list.map(lines, fn(line) {
-      string.repeat(" ", box.padding_left)
-      <> align.pad_right(line, content_width)
-      <> string.repeat(" ", box.padding_right)
+      left <> align.pad_right(line, content_width) <> right
     })
 
   let lines =
     list.repeat(blank, box.padding_top)
     |> list.append(body)
     |> list.append(list.repeat(blank, box.padding_bottom))
-    |> list.map(fn(line) { style.render(context, background_style(box), line) })
+    |> list.map(fn(line) { style.render(context, background, line) })
   #(padded_width, lines)
 }
 
@@ -369,13 +369,11 @@ fn apply_border(
   let paint_right = border_painter(context, box.border_right_color)
   let paint_bottom = border_painter(context, box.border_bottom_color)
   let paint_left = border_painter(context, box.border_left_color)
+  let left = side_left(sides, chars, paint_left)
+  let right = side_right(sides, chars, paint_right)
 
   lines
-  |> list.map(fn(line) {
-    side_left(sides, chars, paint_left)
-    <> align.pad_right(line, inner_width)
-    <> side_right(sides, chars, paint_right)
-  })
+  |> list.map(fn(line) { left <> align.pad_right(line, inner_width) <> right })
   |> add_top(sides, inner_width, chars, paint_top, title)
   |> add_bottom(sides, inner_width, chars, paint_bottom)
 }
@@ -467,14 +465,16 @@ fn apply_margin(
   bottom: Int,
   left: Int,
 ) -> List(String) {
-  let line_width = find_max_width(lines)
+  let measured =
+    list.map(lines, fn(line) { #(line, align.visual_length(line)) })
+  let line_width =
+    list.fold(measured, 0, fn(width, line) { int.max(width, line.1) })
   let blank = string.repeat(" ", left + line_width + right)
+  let left = prefix <> string.repeat(" ", left)
+  let right = string.repeat(" ", right)
   let body =
-    list.map(lines, fn(line) {
-      prefix
-      <> string.repeat(" ", left)
-      <> align.pad_right(line, line_width)
-      <> string.repeat(" ", right)
+    list.map(measured, fn(line) {
+      left <> line.0 <> string.repeat(" ", line_width - line.1) <> right
     })
 
   list.repeat(prefix <> blank, top)

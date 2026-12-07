@@ -715,6 +715,7 @@ fn alert_properties(
 /// one rendering path. Lines that are not recognized directives pass through
 /// unchanged.
 fn expand_directives(markdown: String) -> String {
+  use <- bool.guard(when: !string.contains(markdown, ":::"), return: markdown)
   markdown
   |> string.split("\n")
   |> list.fold(
@@ -1174,7 +1175,7 @@ fn render_inlines(
 ) -> String {
   inlines
   |> render_inline_list(context, parsed, options)
-  |> string.join("")
+  |> string.concat
 }
 
 fn render_inline_list(
@@ -1363,6 +1364,7 @@ fn wrap(text: String, width: Option(Int)) -> String {
 }
 
 fn prefix_lines(text: String, prefix: String) -> String {
+  use <- bool.guard(when: prefix == "", return: text)
   text
   |> string.split("\n")
   |> list.map(fn(line) { prefix <> line })

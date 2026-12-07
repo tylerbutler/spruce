@@ -9,6 +9,13 @@ pub fn visual_length_plain_test() {
   |> should.equal(5)
 }
 
+pub fn visual_length_preserves_ascii_control_graphemes_test() {
+  align.visual_length("a\tb\r\nc\rd\n") |> should.equal(8)
+  align.visual_length("\r\r\n") |> should.equal(2)
+  align.visual_length("a\r\n日") |> should.equal(4)
+  align.visual_length("a\r\n\u{001b}[31mb\u{001b}[39m") |> should.equal(3)
+}
+
 pub fn visual_length_ignores_ansi_test() {
   let styled = ansi.red("hello")
   should.be_true(string.length(styled) > 5)

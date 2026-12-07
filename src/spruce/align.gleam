@@ -89,9 +89,13 @@ type Block {
 /// BMP emoji such as U+2705 count as two columns, using their Wide (W) property
 /// in [Unicode 16.0.0](https://www.unicode.org/Public/16.0.0/ucd/EastAsianWidth.txt).
 pub fn visual_length(text: String) -> Int {
-  case string.contains(text, "\u{001b}") || !is_ascii(text) {
-    True -> count_visible(string.to_graphemes(text), NormalText, 0)
-    False -> string.length(text)
+  let width = case string.contains(text, "\u{001b}") {
+    True -> Error(Nil)
+    False -> ascii_width(<<text:utf8>>, 0)
+  }
+  case width {
+    Ok(width) -> width
+    Error(Nil) -> count_visible(string.to_graphemes(text), NormalText, 0)
   }
 }
 
@@ -164,11 +168,14 @@ fn is_regional_indicator(codepoint: Int) -> Bool {
   in_range(codepoint, 0x1f1e6, 0x1f1ff)
 }
 
-fn is_ascii(text: String) -> Bool {
-  string.to_utf_codepoints(text)
-  |> list.fold(True, fn(all_ascii, codepoint) {
-    all_ascii && string.utf_codepoint_to_int(codepoint) < 0x80
-  })
+fn ascii_width(bytes: BitArray, width: Int) -> Result(Int, Nil) {
+  case bytes {
+    // CRLF is one grapheme, including in the ASCII-only path.
+    <<0x0d:8, 0x0a:8, rest:bytes>> -> ascii_width(rest, width + 1)
+    <<byte:8, rest:bytes>> if byte < 0x80 -> ascii_width(rest, width + 1)
+    <<>> -> Ok(width)
+    _ -> Error(Nil)
+  }
 }
 
 fn is_escape_final(grapheme: String) -> Bool {
@@ -819,7 +826,7 @@ fn reopen_terminal(state: TerminalState) -> String {
   let sgr =
     sgr
     |> list.map(fn(setting) { "\u{001b}[" <> setting.parameters <> "m" })
-    |> string.join("")
+    |> string.concat
   sgr <> hyperlink
 }
 
@@ -1234,7 +1241,7 @@ fn remove_sgr(
 }
 
 fn chars_to_string(chars: List(String)) -> String {
-  string.join(chars, "")
+  string.concat(chars)
 }
 
 fn pad(text: String, width: Int, pos: Pos) -> String {
