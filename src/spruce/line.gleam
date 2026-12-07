@@ -84,7 +84,7 @@ pub fn render(context: Spruce, line: Line) -> String {
     _, text -> string.join(prefix_parts, " ") <> " " <> text
   }
 
-  indent_rendered(
+  spruce.indent_rendered(
     head <> render_details_part(context, line.details),
     spruce.indent_prefix(context),
   )
@@ -107,22 +107,6 @@ fn render_timestamp(
     Some("") -> None
     Some(timestamp) ->
       Some(style.render(context, style.new() |> style.dim, timestamp))
-  }
-}
-
-fn indent_rendered(text: String, prefix: String) -> String {
-  case prefix {
-    "" -> text
-    _ ->
-      text
-      |> string.split("\n")
-      |> list.map(fn(line) {
-        case line {
-          "" -> ""
-          _ -> prefix <> line
-        }
-      })
-      |> string.join("\n")
   }
 }
 

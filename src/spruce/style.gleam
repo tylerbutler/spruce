@@ -509,30 +509,35 @@ fn distance_squared(left: RgbValue, right: RgbValue) -> Int {
 }
 
 fn basic_candidates() -> List(BasicCandidate) {
-  [
-    BasicCandidate(Black, RgbValue(0, 0, 0)),
-    BasicCandidate(Red, RgbValue(128, 0, 0)),
-    BasicCandidate(Green, RgbValue(0, 128, 0)),
-    BasicCandidate(Yellow, RgbValue(128, 128, 0)),
-    BasicCandidate(Blue, RgbValue(0, 0, 128)),
-    BasicCandidate(Magenta, RgbValue(128, 0, 128)),
-    BasicCandidate(Cyan, RgbValue(0, 128, 128)),
-    BasicCandidate(White, RgbValue(192, 192, 192)),
-    BasicCandidate(Gray, RgbValue(128, 128, 128)),
-    BasicCandidate(BrightRed, RgbValue(255, 0, 0)),
-    BasicCandidate(BrightGreen, RgbValue(0, 255, 0)),
-    BasicCandidate(BrightYellow, RgbValue(255, 255, 0)),
-    BasicCandidate(BrightBlue, RgbValue(0, 0, 255)),
-    BasicCandidate(BrightMagenta, RgbValue(255, 0, 255)),
-    BasicCandidate(BrightCyan, RgbValue(0, 255, 255)),
-    BasicCandidate(BrightWhite, RgbValue(255, 255, 255)),
-  ]
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+  |> list.map(basic_candidate)
+}
+
+fn basic_candidate(index: Int) -> BasicCandidate {
+  case index {
+    0 -> BasicCandidate(Black, RgbValue(0, 0, 0))
+    1 -> BasicCandidate(Red, RgbValue(128, 0, 0))
+    2 -> BasicCandidate(Green, RgbValue(0, 128, 0))
+    3 -> BasicCandidate(Yellow, RgbValue(128, 128, 0))
+    4 -> BasicCandidate(Blue, RgbValue(0, 0, 128))
+    5 -> BasicCandidate(Magenta, RgbValue(128, 0, 128))
+    6 -> BasicCandidate(Cyan, RgbValue(0, 128, 128))
+    7 -> BasicCandidate(White, RgbValue(192, 192, 192))
+    8 -> BasicCandidate(Gray, RgbValue(128, 128, 128))
+    9 -> BasicCandidate(BrightRed, RgbValue(255, 0, 0))
+    10 -> BasicCandidate(BrightGreen, RgbValue(0, 255, 0))
+    11 -> BasicCandidate(BrightYellow, RgbValue(255, 255, 0))
+    12 -> BasicCandidate(BrightBlue, RgbValue(0, 0, 255))
+    13 -> BasicCandidate(BrightMagenta, RgbValue(255, 0, 255))
+    14 -> BasicCandidate(BrightCyan, RgbValue(0, 255, 255))
+    _ -> BasicCandidate(BrightWhite, RgbValue(255, 255, 255))
+  }
 }
 
 fn ansi256_to_rgb(index: Int) -> RgbValue {
   let index = int.clamp(index, max: 255, min: 0)
   case index < 16 {
-    True -> basic_color_rgb(ansi256_basic_color(index))
+    True -> basic_candidate(index).rgb
     False ->
       case index < 232 {
         True -> {
@@ -555,54 +560,6 @@ fn ansi256_cube_component(value: Int) -> Int {
   case value {
     0 -> 0
     _ -> 55 + value * 40
-  }
-}
-
-fn ansi256_basic_color(index: Int) -> Color {
-  case index {
-    0 -> Black
-    1 -> Red
-    2 -> Green
-    3 -> Yellow
-    4 -> Blue
-    5 -> Magenta
-    6 -> Cyan
-    7 -> White
-    8 -> Gray
-    9 -> BrightRed
-    10 -> BrightGreen
-    11 -> BrightYellow
-    12 -> BrightBlue
-    13 -> BrightMagenta
-    14 -> BrightCyan
-    _ -> BrightWhite
-  }
-}
-
-fn basic_color_rgb(color: Color) -> RgbValue {
-  case color {
-    Black -> RgbValue(0, 0, 0)
-    Red -> RgbValue(128, 0, 0)
-    Green -> RgbValue(0, 128, 0)
-    Yellow -> RgbValue(128, 128, 0)
-    Blue -> RgbValue(0, 0, 128)
-    Magenta -> RgbValue(128, 0, 128)
-    Cyan -> RgbValue(0, 128, 128)
-    White -> RgbValue(192, 192, 192)
-    Gray -> RgbValue(128, 128, 128)
-    BrightRed -> RgbValue(255, 0, 0)
-    BrightGreen -> RgbValue(0, 255, 0)
-    BrightYellow -> RgbValue(255, 255, 0)
-    BrightBlue -> RgbValue(0, 0, 255)
-    BrightMagenta -> RgbValue(255, 0, 255)
-    BrightCyan -> RgbValue(0, 255, 255)
-    BrightWhite -> RgbValue(255, 255, 255)
-    Rgb(r, g, b) -> RgbValue(r, g, b)
-    Hex(value) -> hex_to_rgb(value)
-    Ansi256(index) -> ansi256_to_rgb(index)
-    Complete(ansi, _, _) -> basic_color_rgb(ansi)
-    Adaptive(_, dark) -> basic_color_rgb(dark)
-    Hashed(key) -> basic_color_rgb(resolve_hashed(key, spruce.Basic))
   }
 }
 

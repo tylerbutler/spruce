@@ -143,7 +143,7 @@ pub fn title(context: Spruce, heading: String) -> String {
     }
   }
 
-  indent_rendered(line, spruce.indent_prefix(context))
+  spruce.indent_rendered(line, spruce.indent_prefix(context))
 }
 
 /// Render the accumulated output to a single string, blocks joined by newlines.
@@ -164,20 +164,4 @@ pub fn print(output: Output) -> Nil {
 /// `io.println_error` to write to stderr.
 pub fn print_with(output: Output, sink: fn(String) -> result) -> result {
   sink(to_string(output))
-}
-
-fn indent_rendered(text: String, prefix: String) -> String {
-  case prefix {
-    "" -> text
-    _ ->
-      text
-      |> string.split("\n")
-      |> list.map(fn(line) {
-        case line {
-          "" -> ""
-          _ -> prefix <> line
-        }
-      })
-      |> string.join("\n")
-  }
 }
