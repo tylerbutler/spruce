@@ -235,7 +235,7 @@ fn column_widths_loop(
   acc: List(Int),
 ) -> List(Int) {
   case row, widths {
-    [], _ -> list.append(list.reverse(acc), widths)
+    [], _ -> list.fold(acc, widths, fn(tail, width) { [width, ..tail] })
     _, [] -> list.reverse(acc)
     [cell, ..cells], [width, ..rest] ->
       column_widths_loop(cells, rest, [int.max(width, cell_width(cell)), ..acc])

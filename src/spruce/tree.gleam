@@ -396,7 +396,7 @@ fn table_column_widths(
   acc: List(Int),
 ) -> List(Int) {
   case columns, widths {
-    [], _ -> list.append(list.reverse(acc), widths)
+    [], _ -> list.fold(acc, widths, fn(tail, width) { [width, ..tail] })
     _, [] -> list.reverse(acc)
     [cell, ..cells], [width, ..rest] ->
       table_column_widths(cells, rest, [int.max(width, cell_width(cell)), ..acc])
