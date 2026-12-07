@@ -1345,6 +1345,89 @@ pub fn join_horizontal_start_pads_lines_to_each_block_width_test() {
   |> should.equal("a  x\nbbby")
 }
 
+pub fn join_horizontal_isolates_multiline_styles_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[39m"),
+      #("\u{001b}[41m", "\u{001b}[49m"),
+      #("\u{001b}[4:3m", "\u{001b}[24m"),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(open, close) = pair
+      list.each(["\n", "\r\n"], fn(newline) {
+        align.join_horizontal(align.Start, [
+          open <> "A" <> newline <> "BB" <> close,
+          "x\ny",
+        ])
+        |> should.equal(
+          open <> "A" <> close <> " x\n" <> open <> "BB" <> close <> "y",
+        )
+      })
+    },
+  )
+}
+
+pub fn join_horizontal_isolates_blank_and_trailing_styled_lines_test() -> Nil {
+  let open = "\u{001b}[41m"
+  let close = "\u{001b}[49m"
+  list.each(["\n", "\r\n"], fn(newline) {
+    align.join_horizontal(align.Start, [
+      open <> "A" <> newline <> newline <> "B" <> newline,
+      "x\ny\nz\nw",
+    ])
+    |> should.equal(
+      open
+      <> "A"
+      <> close
+      <> "x\n"
+      <> open
+      <> close
+      <> " y\n"
+      <> open
+      <> "B"
+      <> close
+      <> "z\n"
+      <> open
+      <> close
+      <> " w",
+    )
+  })
+}
+
+pub fn join_horizontal_keeps_neighbor_state_independent_test() -> Nil {
+  let red = "\u{001b}[31m"
+  let green = "\u{001b}[32m"
+  let close = "\u{001b}[39m"
+  align.join_horizontal(align.Start, [
+    red <> "A\nB" <> close <> "\nC",
+    green <> "x\ny\nz",
+    "!",
+  ])
+  |> should.equal(
+    red
+    <> "A"
+    <> close
+    <> green
+    <> "x"
+    <> close
+    <> "!\n"
+    <> red
+    <> "B"
+    <> close
+    <> green
+    <> "y"
+    <> close
+    <> " \n"
+    <> "C"
+    <> green
+    <> "z"
+    <> close
+    <> " ",
+  )
+}
+
 pub fn join_horizontal_normalizes_crlf_before_sizing_and_padding_test() {
   list.each([align.Start, align.Center, align.End], fn(position) {
     align.join_horizontal(position, ["abc\r\n\r\nx\n", "y\r\n"])
