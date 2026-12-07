@@ -455,6 +455,6 @@ fn resolve_branch_style(context: Spruce, style: BranchStyle) -> BranchStyle {
         spruce.Unicode -> TreeUnicode
         spruce.Ascii -> TreeAscii
       }
-    _ -> style
+    TreeUnicode | TreeAscii | Custom(_) -> style
   }
 }
