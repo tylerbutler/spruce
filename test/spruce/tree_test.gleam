@@ -237,7 +237,7 @@ pub fn render_table_keeps_guides_outside_blank_and_trailing_styles_test() -> Nil
       <> open
       <> close
       <> "      w\n"
-      <> "`- last  ",
+      <> "`- last",
     )
   })
 }

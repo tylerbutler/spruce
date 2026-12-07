@@ -1358,6 +1358,13 @@ pub fn join_horizontal_isolates_multiline_styles_test() -> Nil {
       let #(open, close) = pair
       list.each(["\n", "\r\n"], fn(newline) {
         align.join_horizontal(align.Start, [
+          open <> "A" <> newline <> "B" <> close,
+          "x\ny",
+        ])
+        |> should.equal(
+          open <> "A" <> close <> "x\n" <> open <> "B" <> close <> "y",
+        )
+        align.join_horizontal(align.Start, [
           open <> "A" <> newline <> "BB" <> close,
           "x\ny",
         ])
