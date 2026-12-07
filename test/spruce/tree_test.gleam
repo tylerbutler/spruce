@@ -166,6 +166,114 @@ pub fn render_table_normalizes_crlf_labels_before_sizing_test() {
   })
 }
 
+pub fn render_table_isolates_multiline_labels_and_cells_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[39m"),
+      #("\u{001b}[41m", "\u{001b}[49m"),
+      #("\u{001b}[4:3m", "\u{001b}[24m"),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(open, close) = pair
+      list.each(["\n", "\r\n"], fn(newline) {
+        tree.root(open <> "A" <> newline <> "BB" <> close)
+        |> tree.columns(["x\ny"])
+        |> tree.render_table(spruce.no_color(), _)
+        |> should.equal(
+          open <> "A" <> close <> "   x\n" <> open <> "BB" <> close <> "  y",
+        )
+        tree.root("x\ny")
+        |> tree.columns([open <> "A" <> newline <> "BB" <> close, "z\nw"])
+        |> tree.render_table(spruce.no_color(), _)
+        |> should.equal(
+          "x  "
+          <> open
+          <> "A"
+          <> close
+          <> "   z\n"
+          <> "y  "
+          <> open
+          <> "BB"
+          <> close
+          <> "  w",
+        )
+      })
+    },
+  )
+}
+
+pub fn render_table_keeps_guides_outside_blank_and_trailing_styles_test() -> Nil {
+  let open = "\u{001b}[41m"
+  let close = "\u{001b}[49m"
+  list.each(["\n", "\r\n"], fn(newline) {
+    tree.root("root")
+    |> tree.columns(["value"])
+    |> tree.child(
+      child: tree.root(open <> "A" <> newline <> newline <> "B" <> newline)
+      |> tree.columns(["x\ny\nz\nw"]),
+    )
+    |> tree.child(child: tree.root("last"))
+    |> tree.ascii
+    |> tree.render_table(spruce.no_color(), _)
+    |> should.equal(
+      "root     value\n"
+      <> "|- "
+      <> open
+      <> "A"
+      <> close
+      <> "     x\n"
+      <> "|  "
+      <> open
+      <> close
+      <> "      y\n"
+      <> "|  "
+      <> open
+      <> "B"
+      <> close
+      <> "     z\n"
+      <> "|  "
+      <> open
+      <> close
+      <> "      w\n"
+      <> "`- last",
+    )
+  })
+}
+
+pub fn render_table_keeps_neighbor_state_independent_test() -> Nil {
+  let red = "\u{001b}[31m"
+  let green = "\u{001b}[32m"
+  let close = "\u{001b}[39m"
+  tree.root(red <> "A\nB" <> close <> "\nC")
+  |> tree.columns([green <> "x\ny\nz", "!"])
+  |> tree.render_table(spruce.no_color(), _)
+  |> should.equal(
+    red
+    <> "A"
+    <> close
+    <> "  "
+    <> green
+    <> "x"
+    <> close
+    <> "  !\n"
+    <> red
+    <> "B"
+    <> close
+    <> "  "
+    <> green
+    <> "y"
+    <> close
+    <> "  \n"
+    <> "C  "
+    <> green
+    <> "z"
+    <> close
+    <> "  ",
+  )
+}
+
 pub fn render_table_normalizes_crlf_cells_before_sizing_test() {
   list.each(["hello\nworld", "hello\r\nworld"], fn(cell) {
     tree.root("12\n34")

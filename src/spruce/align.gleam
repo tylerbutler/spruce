@@ -369,6 +369,30 @@ fn split_lines(text: String) -> List(String) {
   |> string.split("\n")
 }
 
+/// Split physical lines, closing cell styles before layout adds padding.
+@internal
+pub fn isolated_lines(text: String) -> List(String) {
+  isolate_lines(split_lines(text), TerminalState([], ""), [])
+}
+
+fn isolate_lines(
+  lines: List(String),
+  state: TerminalState,
+  isolated: List(String),
+) -> List(String) {
+  case lines {
+    [] -> list.reverse(isolated)
+    [line, ..rest] -> {
+      let #(current, state) =
+        append_tokens(tokenize(line), start_line(state), state)
+      isolate_lines(rest, state, [
+        finish_line(current, state, False),
+        ..isolated
+      ])
+    }
+  }
+}
+
 /// Return the widest visual line and the number of lines in `text`.
 pub fn size(text: String) -> #(Int, Int) {
   let lines = split_lines(text)
@@ -1226,6 +1250,8 @@ pub fn join_vertical(pos: Pos, blocks: List(String)) -> String {
 }
 
 /// Join blocks horizontally, aligning shorter blocks within the tallest block.
+/// Active SGR styles and OSC 8 hyperlinks stay within each block's lines,
+/// excluding padding and neighboring blocks.
 pub fn join_horizontal(pos: Pos, blocks: List(String)) -> String {
   case blocks {
     [] -> ""
@@ -1279,7 +1305,7 @@ pub fn place_lines(
 
 fn block_info(block: String) -> Block {
   let #(width, block_height) = size(block)
-  Block(width: width, height: block_height, lines: split_lines(block))
+  Block(width: width, height: block_height, lines: isolated_lines(block))
 }
 
 fn normalize_block(block: Block, target_height: Int, pos: Pos) -> List(String) {

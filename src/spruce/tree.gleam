@@ -105,6 +105,8 @@ pub fn render_with(
 ///
 /// The tree label is the first column. Cell widths are ANSI-aware, and
 /// multi-line labels and cells preserve the tree's continuation guides.
+/// Active SGR styles and OSC 8 hyperlinks stay within each cell's lines,
+/// excluding padding, branch guides, and neighboring columns.
 pub fn render_table(context: Spruce, tree: Tree) -> String {
   let base = spruce.indent_prefix(context)
   let resolved = resolve_branch_style(context, tree.branch_style)
@@ -303,16 +305,8 @@ fn render_table_row(
   first_width: Int,
   widths: List(Int),
 ) -> List(String) {
-  let label_lines =
-    row.label
-    |> string.replace(each: "\r\n", with: "\n")
-    |> string.split("\n")
-  let column_lines =
-    list.map(row.columns, fn(cell) {
-      cell
-      |> string.replace(each: "\r\n", with: "\n")
-      |> string.split("\n")
-    })
+  let label_lines = align.isolated_lines(row.label)
+  let column_lines = list.map(row.columns, align.isolated_lines)
   let height =
     column_lines
     |> list.map(list.length)
