@@ -975,7 +975,14 @@ fn tokenize_loop(
                 Control(escape |> list.reverse |> chars_to_string),
                 ..tokens
               ])
-            _ -> tokenize_loop(rest, next_state, escape, tokens)
+            EscapeStart
+            | EscapeIntermediate
+            | CsiEscape
+            | OscEscape
+            | OscEscapeAfterEsc
+            | StEscape
+            | StEscapeAfterEsc ->
+              tokenize_loop(rest, next_state, escape, tokens)
           }
         }
       }

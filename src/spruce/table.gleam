@@ -138,7 +138,12 @@ pub fn render(context: Spruce, table: Table) -> String {
     _ -> {
       let hidden = case table.border {
         border.Hidden -> True
-        _ -> False
+        border.Normal
+        | border.Rounded
+        | border.Thick
+        | border.Double
+        | border.Block
+        | border.Custom(_) -> False
       }
       let wrap_widths =
         resolved_column_widths(
