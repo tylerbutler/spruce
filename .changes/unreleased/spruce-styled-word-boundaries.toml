@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Remove trailing colored spaces and empty style spans before wrapped words, while preserving terminal resets and hyperlink state."

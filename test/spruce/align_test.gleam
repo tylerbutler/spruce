@@ -469,6 +469,121 @@ pub fn wrap_words_test() {
   |> should.equal("hello world\nfrom spruce")
 }
 
+pub fn wrap_defers_styled_words_after_spaces_test() -> Nil {
+  let red = "\u{001b}[31m"
+  let green = "\u{001b}[32m"
+  let reset = "\u{001b}[39m"
+  list.each([" ", "  ", "      "], fn(spaces) {
+    let text = red <> "hi" <> reset <> spaces <> green <> "world" <> reset
+    align.wrap(text, 5)
+    |> should.equal(red <> "hi" <> reset <> "\n" <> green <> "world" <> reset)
+    align.wrap(text, 3)
+    |> should.equal(
+      red
+      <> "hi"
+      <> reset
+      <> "\n"
+      <> green
+      <> "wor"
+      <> reset
+      <> "\n"
+      <> green
+      <> "ld"
+      <> reset,
+    )
+  })
+  let text = red <> "hi" <> reset <> " " <> green <> "world" <> reset
+  align.wrap(text, 8) |> should.equal(text)
+  let spaced = red <> "hi " <> reset <> " " <> green <> " world" <> reset
+  align.wrap(spaced, 10) |> should.equal(spaced)
+  align.wrap(spaced, 5)
+  |> should.equal(red <> "hi" <> reset <> "\n" <> green <> "world" <> reset)
+}
+
+pub fn wrap_drops_background_spaces_before_closing_controls_test() -> Nil {
+  let opening = "\u{001b}[41m"
+  let reset = "\u{001b}[49m"
+  let wrapped = align.wrap(opening <> "ab " <> reset <> "cd", 3)
+  wrapped |> should.equal(opening <> "ab" <> reset <> "\ncd")
+  list.each([align.Center, align.End], fn(position) {
+    let #(before, after) = case position {
+      align.Center -> #(" ", " ")
+      align.End -> #("  ", "")
+      align.Start -> #("", "  ")
+    }
+    align.place(
+      width: 4,
+      height: 2,
+      horizontal: position,
+      vertical: align.Start,
+      content: wrapped,
+    )
+    |> should.equal(
+      before
+      <> opening
+      <> "ab"
+      <> reset
+      <> after
+      <> "\n"
+      <> before
+      <> "cd"
+      <> after,
+    )
+  })
+}
+
+pub fn wrap_defers_hyperlinks_and_keeps_boundary_control_order_test() -> Nil {
+  let open = "\u{001b}]8;;https://example.com\u{001b}\\"
+  let close = "\u{001b}]8;;\u{001b}\\"
+  let cursor = "\u{001b}[2K"
+  list.each(
+    [
+      #("hi " <> open <> "world" <> close, "hi\n" <> open <> "world" <> close),
+      #(open <> "hi " <> close <> "world", open <> "hi" <> close <> "\nworld"),
+      #(
+        "hi " <> open <> close <> cursor <> "world",
+        "hi\n" <> open <> close <> cursor <> "world",
+      ),
+      #(
+        "\u{001b}[31mhi " <> cursor <> "\u{001b}[39mworld",
+        "\u{001b}[31mhi\u{001b}[39m\n" <> cursor <> "\u{001b}[39mworld",
+      ),
+    ],
+    fn(pair) {
+      let #(text, expected) = pair
+      align.wrap(text, 5) |> should.equal(expected)
+    },
+  )
+}
+
+pub fn wrap_defers_mixed_sgr_without_reopening_replaced_styles_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[1m", "\u{001b}[;31m"),
+      #("\u{001b}[31m", "\u{001b}[39;32m"),
+      #("\u{001b}[31m", "\u{001b}[32;39m"),
+      #("\u{001b}[4:3m", "\u{001b}[4:0;38:2::0:0:0m"),
+    ],
+    fn(pair) {
+      let #(opening, mixed) = pair
+      let closing = case opening {
+        "\u{001b}[1m" -> "\u{001b}[22m"
+        "\u{001b}[4:3m" -> "\u{001b}[24m"
+        _ -> "\u{001b}[39m"
+      }
+      align.wrap(opening <> "hi " <> mixed <> "world\u{001b}[0m", 5)
+      |> should.equal(
+        opening <> "hi" <> closing <> "\n" <> mixed <> "world\u{001b}[0m",
+      )
+    },
+  )
+  align.wrap("\u{001b}[1;31mhi \u{001b}[32mworld\u{001b}[0m", 5)
+  |> should.equal(
+    "\u{001b}[1;31mhi\u{001b}[22m\u{001b}[39m\n"
+    <> "\u{001b}[1m\u{001b}[32mworld\u{001b}[0m",
+  )
+}
+
 pub fn wrap_normalizes_crlf_and_preserves_blank_lines_test() {
   align.wrap("ab cd\r\n\r\nx\ny\r\n", 3)
   |> should.equal("ab\ncd\n\nx\ny\n")
@@ -869,7 +984,7 @@ pub fn wrap_empty_compound_parameter_resets_bold_before_word_wrap_test() -> Nil 
     align.wrap("\u{001b}[1mhi \u{001b}[;31mworld\u{001b}[0m", 5)
     |> string.split("\n")
 
-  second |> should.equal("\u{001b}[31mworld\u{001b}[0m")
+  second |> should.equal("\u{001b}[;31mworld\u{001b}[0m")
 }
 
 pub fn wrap_empty_compound_parameters_reset_in_order_test() -> Nil {

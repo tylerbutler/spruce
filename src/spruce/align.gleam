@@ -432,7 +432,8 @@ pub fn truncate(
 /// Bold and dim remain active together until SGR 22 or a full reset clears both.
 /// Words longer than `width` are hard-wrapped at visible column boundaries.
 /// Spaces that cause an automatic wrap are discarded without adding blank
-/// lines. Physical blank lines, trailing newlines, and spaces that fit are kept.
+/// lines or opening the next word's styles on the previous line.
+/// Physical blank lines, trailing newlines, and spaces that fit are kept.
 /// A space-only physical line is limited to `width` without adding lines.
 /// A grapheme wider than `width` is kept intact on its own line.
 /// Widths less than or equal to zero return the input unchanged.
@@ -488,6 +489,34 @@ fn wrap_pieces(
         [] -> list.reverse(lines)
         _ -> list.reverse([finish_line(current, state, False), ..lines])
       }
+
+    [Spaces(tokens, spaces_width), Word(word, word_width), ..rest]
+      if word_width > 0 && current_width + spaces_width + word_width > width
+    -> {
+      let has_content =
+        list.any(current, fn(part) {
+          part != " " && !string.starts_with(part, "\u{001b}")
+        })
+      let #(current, state, pending) =
+        defer_boundary_controls(tokens, current, state, [])
+      let pieces = [Word(list.append(pending, word), word_width), ..rest]
+      case has_content {
+        True -> {
+          let lines = [finish_line(current, state, True), ..lines]
+          let state = continuation_state(state, pending)
+          wrap_pieces(pieces, width, start_line(state), 0, state, lines)
+        }
+        False ->
+          wrap_pieces(
+            pieces,
+            width,
+            list.filter(current, fn(part) { part != " " }),
+            0,
+            state,
+            lines,
+          )
+      }
+    }
 
     [Spaces(tokens, spaces_width), ..rest] -> {
       case current_width == 0 || current_width + spaces_width <= width {
@@ -574,6 +603,52 @@ fn wrap_pieces(
       }
     }
   }
+}
+
+fn defer_boundary_controls(
+  tokens: List(Token),
+  current: List(String),
+  state: TerminalState,
+  pending: List(Token),
+) -> #(List(String), TerminalState, List(Token)) {
+  case tokens {
+    [] -> #(current, state, list.reverse(pending))
+    [Visible(_, _, _), ..rest] ->
+      defer_boundary_controls(rest, current, state, pending)
+    [Control(control) as token, ..rest] ->
+      case pending == [] && is_terminal_reset(control) {
+        True ->
+          defer_boundary_controls(
+            rest,
+            [control, ..current],
+            update_terminal(state, control),
+            pending,
+          )
+        False ->
+          defer_boundary_controls(rest, current, state, [token, ..pending])
+      }
+  }
+}
+
+fn continuation_state(
+  state: TerminalState,
+  pending: List(Token),
+) -> TerminalState {
+  let next = terminal_state_after(pending, state)
+  let opened = terminal_state_after(pending, TerminalState([], ""))
+  // Reopen only inherited styles; pending controls supply replacements in order.
+  let sgr =
+    list.filter(state.sgr, fn(setting) {
+      list.contains(next.sgr, setting)
+      && !list.any(opened.sgr, fn(new) { new.category == setting.category })
+    })
+  let hyperlink = case
+    state.hyperlink == next.hyperlink && opened.hyperlink == ""
+  {
+    True -> state.hyperlink
+    False -> ""
+  }
+  TerminalState(sgr, hyperlink)
 }
 
 fn wrap_long_piece(
