@@ -164,10 +164,8 @@ fn render_entry(
     base
     <> string.repeat("  ", depth - 1)
     <> marker(context, kind, enumerator, index, depth)
-  let follow = string.repeat(" ", align.visual_length(prefix))
-
   let acc =
-    render_label(prefix, follow, entry.label)
+    render_label(prefix, entry.label)
     |> list.fold(acc, fn(lines, line) { [line, ..lines] })
   render_entries(
     context,
@@ -180,14 +178,15 @@ fn render_entry(
   )
 }
 
-fn render_label(prefix: String, follow: String, label: String) -> List(String) {
+fn render_label(prefix: String, label: String) -> List(String) {
   let label = string.replace(label, each: "\r\n", with: "\n")
   case string.split(label, "\n") {
     [] -> [prefix]
-    [first, ..rest] -> [
-      prefix <> first,
-      ..list.map(rest, fn(line) { follow <> line })
-    ]
+    [first] -> [prefix <> first]
+    [first, ..rest] -> {
+      let follow = string.repeat(" ", align.visual_length(prefix))
+      [prefix <> first, ..list.map(rest, fn(line) { follow <> line })]
+    }
   }
 }
 
