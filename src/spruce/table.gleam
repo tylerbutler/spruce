@@ -77,7 +77,9 @@ pub fn rows(table: Table, rows: List(List(String))) -> Table {
 /// Set a per-cell style function.
 ///
 /// The `RowContext` argument is `Header` for header cells and `Body(index)` for
-/// zero-based body row cells.
+/// zero-based body row cells. The function is called once per cell, including
+/// empty cells added to short rows, even when color is disabled. The returned
+/// style is applied separately to each wrapped line.
 pub fn style_fn(
   table: Table,
   style_fn: fn(RowContext, Int) -> style.Style,
@@ -460,10 +462,14 @@ fn render_cell_lines(
   case widths {
     [] -> list.reverse(acc)
     [_, ..rest] -> {
-      let lines =
-        cell_at(row, 0)
-        |> string.split("\n")
-        |> list.map(apply_style(_, context, maybe_style, row_context, col_index))
+      let lines = cell_at(row, 0) |> string.split("\n")
+      let lines = case maybe_style {
+        None -> lines
+        Some(style_fn) -> {
+          let cell_style = style_fn(row_context, col_index)
+          list.map(lines, style.render(context, cell_style, _))
+        }
+      }
 
       render_cell_lines(
         context,
@@ -567,20 +573,6 @@ fn align_cell(content: String, width: Int, alignment: Align) -> String {
     Left -> align.pad_right(content, width)
     Center -> align.pad_center(content, width)
     Right -> align.pad_left(content, width)
-  }
-}
-
-fn apply_style(
-  content: String,
-  context: Spruce,
-  maybe_style: Option(fn(RowContext, Int) -> style.Style),
-  row_context: RowContext,
-  col_index: Int,
-) -> String {
-  case maybe_style {
-    None -> content
-    Some(style_fn) ->
-      style.render(context, style_fn(row_context, col_index), content)
   }
 }
 

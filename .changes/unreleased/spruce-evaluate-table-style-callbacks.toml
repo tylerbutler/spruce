@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Performance"
+body = "Render tables with styled multiline or wrapped cells faster without changing their output."
