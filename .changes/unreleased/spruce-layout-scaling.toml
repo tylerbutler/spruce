@@ -1,3 +1,3 @@
 package = "spruce"
 kind = "Performance"
-body = "Reduce layout work for wide tables and tree tables by walking columns in order. Reuse deep-tree ancestor prefixes and table separators without changing rendered output."
+body = "Render wide tables, `tree.render_table` output, and deep trees faster without changing their output."

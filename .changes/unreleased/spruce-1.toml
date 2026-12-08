@@ -1,3 +1,3 @@
-project = "spruce"
+package = "spruce"
 kind = "Performance"
-body = "Avoid exponential repeat rendering of nested Markdown quotes, admonitions, and lists at narrow and unconstrained widths."
+body = "Render nested Markdown quotes, callouts, and lists faster at narrow and unconstrained widths."

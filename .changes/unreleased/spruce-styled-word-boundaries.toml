@@ -1,3 +1,3 @@
 package = "spruce"
 kind = "Fixed"
-body = "Remove trailing colored spaces and empty style spans before wrapped words, while preserving terminal resets and hyperlink state."
+body = "Prevent trailing colored spaces and empty style spans before words moved to the next line by `align.wrap`. Preserve terminal resets and hyperlink state."
