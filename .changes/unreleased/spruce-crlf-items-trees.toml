@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Normalize CRLF line endings in item labels, tree labels, and tree-table cells before rendering and sizing, while preserving standalone carriage returns and blank lines."

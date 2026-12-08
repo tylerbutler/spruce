@@ -8,8 +8,8 @@
 //// ## The `Spruce` context
 ////
 //// Every render function takes an explicit `Spruce` value. The context carries
-//// four things: the detected color level (so output is plain when color is
-//// unsupported), the terminal background hint (light or dark, used for adaptive
+//// four things: the detected color level (so Spruce adds no ANSI styling when
+//// color is unsupported), the terminal background hint (used for adaptive
 //// colors), the symbol mode (Unicode or ASCII glyphs), and the current indent
 //// depth (so grouped output nests without any global state).
 ////
@@ -23,9 +23,12 @@
 //// }
 //// ```
 ////
-//// Use `spruce.no_color()` in tests to get deterministic, escape-free output,
-//// or `spruce.with_color_level(spruce.TrueColor)` to force a level.
+//// Use `spruce.no_color()` in tests for deterministic rendering without ANSI
+//// styling added by Spruce. It does not strip escape sequences from
+//// caller-supplied strings or formatter output.
+//// Use `spruce.with_color_level(spruce.TrueColor)` to force a level.
 
+import gleam/list
 import gleam/string
 import tty
 
@@ -101,8 +104,9 @@ pub fn with_color_level(level: ColorLevel) -> Spruce {
   Spruce(color: level, background: Unknown, symbol_mode: Unicode, depth: 0)
 }
 
-/// Build a context that never emits color. All output is plain text.
-/// This is the recommended context for deterministic tests.
+/// Build a context that suppresses ANSI styling added by Spruce.
+/// It does not strip escape sequences from caller-supplied strings or formatter
+/// output. Use this context for deterministic tests.
 pub fn no_color() -> Spruce {
   Spruce(color: NoColor, background: Unknown, symbol_mode: Unicode, depth: 0)
 }
@@ -163,6 +167,24 @@ pub fn flat(context: Spruce) -> Spruce {
 /// Block-producing renderers prepend this to every line they emit.
 pub fn indent_prefix(context: Spruce) -> String {
   string.repeat("  ", context.depth)
+}
+
+/// Prepend `prefix` to every non-empty line, preserving blank and trailing lines.
+@internal
+pub fn indent_rendered(text: String, prefix: String) -> String {
+  case prefix {
+    "" -> text
+    _ ->
+      text
+      |> string.split("\n")
+      |> list.map(fn(line) {
+        case line {
+          "" -> ""
+          _ -> prefix <> line
+        }
+      })
+      |> string.join("\n")
+  }
 }
 
 fn to_tty_stream(stream: Stream) -> tty.Stream {

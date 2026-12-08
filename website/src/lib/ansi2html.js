@@ -132,9 +132,9 @@ export function convertCapturedBlocks(raw) {
   for (const segment of raw.split("\x01")) {
     if (!segment.trim()) continue;
     const nl = segment.indexOf("\n");
-    const name = segment.slice(0, nl).trim();
+    const name = (nl === -1 ? segment : segment.slice(0, nl)).trim();
     if (name === "end") continue;
-    const body = segment.slice(nl + 1).replace(/\n+$/, "");
+    const body = nl === -1 ? "" : segment.slice(nl + 1).replace(/\n+$/, "");
     blocks[name] = convertAnsiToHtml(body);
   }
   return blocks;

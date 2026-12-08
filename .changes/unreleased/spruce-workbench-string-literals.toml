@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Encode copied workbench text as valid Gleam string literals, preserving control characters, Unicode, quotes, and literal backslashes."

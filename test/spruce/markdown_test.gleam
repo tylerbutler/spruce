@@ -20,9 +20,9 @@ pub fn wrapped_heading_emphasis_preserves_outer_style_test() {
     markdown.default_options() |> markdown.with_width(22),
   )
   |> should.equal(
-    "\u{001b}[1m\u{001b}[37m# Heading with \u{001b}[3m\u{001b}[23m\n"
-    <> "# \u{001b}[3memphasis that wraps\u{001b}[23m\n"
-    <> "# \u{001b}[3macross\u{001b}[23m lines here\u{001b}[39m\u{001b}[22m",
+    "\u{001b}[1m\u{001b}[37m# Heading with\u{001b}[22m\u{001b}[39m\n"
+    <> "\u{001b}[1m\u{001b}[37m# \u{001b}[3memphasis that wraps\u{001b}[23m\u{001b}[22m\u{001b}[39m\n"
+    <> "\u{001b}[1m\u{001b}[37m# \u{001b}[3macross\u{001b}[23m lines here\u{001b}[39m\u{001b}[22m",
   )
 }
 
@@ -163,6 +163,83 @@ pub fn fenced_code_block_highlight_color_applies_test() {
   should.be_true(string.contains(rendered, "x"))
 }
 
+pub fn fenced_code_metadata_highlights_and_preserves_title_test() -> Nil {
+  let context = spruce.with_color_level(spruce.TrueColor)
+  let options =
+    markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
+  let keyword = "\u{001b}[1m\u{001b}[38;2;196;181;253mlet"
+
+  list.each([" ", "\t", "\u{000b}", "\u{000c}"], fn(separator) {
+    let info = "gleam" <> separator <> "title=\"example\""
+    let rendered =
+      markdown.render_with(
+        context,
+        "```" <> info <> "\nlet x = 1\n```",
+        options,
+      )
+
+    should.equal(#(info, string.contains(rendered, info)), #(info, True))
+    should.equal(#(info, string.contains(rendered, keyword)), #(info, True))
+  })
+}
+
+pub fn fenced_code_metadata_narrow_width_keeps_highlighting_test() -> Nil {
+  let context = spruce.with_color_level(spruce.TrueColor)
+  let options =
+    markdown.default_options() |> markdown.with_theme(markdown.dark_theme())
+  let keyword = "\u{001b}[1m\u{001b}[38;2;196;181;253mlet"
+
+  list.each([3, 5, 12], fn(width) {
+    let options = options |> markdown.with_width(width)
+    let rendered =
+      markdown.render_with(
+        context,
+        "```gleam title=\"example\"\nlet x = 1\n```",
+        options,
+      )
+    case width {
+      3 ->
+        rendered
+        |> should.equal(markdown.render_with(
+          context,
+          "```gleam\nlet x = 1\n```",
+          options,
+        ))
+      _ -> should.be_true(string.contains(rendered, keyword))
+    }
+    assert_max_width(rendered, width)
+    case width {
+      12 -> should.be_true(string.contains(rendered, "gleam t"))
+      _ -> should.be_false(string.contains(rendered, "gleam"))
+    }
+  })
+}
+
+pub fn fenced_code_metadata_plain_fallbacks_test() -> Nil {
+  list.each(["nonsense title=\"gleam\"", "", "   "], fn(info) {
+    let rendered =
+      markdown.render(
+        spruce.with_color_level(spruce.TrueColor),
+        "```" <> info <> "\nlet x = 1\n```",
+      )
+    should.be_true(string.contains(rendered, "let x = 1"))
+    case info {
+      "nonsense title=\"gleam\"" ->
+        should.be_true(string.contains(rendered, info))
+      _ -> Nil
+    }
+  })
+
+  let rendered =
+    markdown.render(
+      spruce.no_color(),
+      "```gleam title=\"example\"\nlet x = 1\n```",
+    )
+  should.be_true(string.contains(rendered, "gleam title=\"example\""))
+  should.be_true(string.contains(rendered, "let x = 1"))
+  should.be_false(string.contains(rendered, "\u{001b}"))
+}
+
 pub fn fenced_code_multiline_comment_keeps_style_inside_each_content_line_test() {
   let theme = markdown.dark_theme()
   let theme =
@@ -211,6 +288,75 @@ pub fn blockquote_indented_test() {
   |> should.equal("┃ quoted")
 }
 
+pub fn five_nested_quotes_keep_all_markers_test() {
+  markdown.render(spruce.no_color(), "> > > > > word")
+  |> should.equal("┃ ┃ ┃ ┃ ┃ word")
+}
+
+pub fn nested_narrow_quotes_and_lists_preserve_graphemes_and_tokens_test() {
+  list.each([4, 8, 12, 20], fn(depth) {
+    list.each(["> ", "- "], fn(marker) {
+      let nested = string.repeat(marker, depth)
+      markdown.render_with(
+        spruce.no_color(),
+        nested <> "🌲",
+        markdown.default_options() |> markdown.with_width(3),
+      )
+      |> should.equal("🌲")
+
+      let rendered =
+        markdown.render_with(
+          spruce.no_color(),
+          nested <> "unbreakable",
+          markdown.default_options() |> markdown.with_width(10),
+        )
+      assert_max_width(rendered, 10)
+      rendered
+      |> string.replace(each: "┃", with: "")
+      |> string.replace(each: "•", with: "")
+      |> string.replace(each: " ", with: "")
+      |> string.replace(each: "\n", with: "")
+      |> should.equal("unbreakable")
+    })
+  })
+}
+
+pub fn nested_narrow_admonitions_preserve_headers_and_body_test() {
+  list.each([4, 8, 12], fn(depth) {
+    list.each(["🌲", "unbreakable"], fn(body) {
+      let input =
+        list.repeat(Nil, depth)
+        |> list.fold(body, fn(body, _) {
+          "> [!NOTE]\n>\n"
+          <> {
+            body
+            |> string.split("\n")
+            |> list.map(fn(line) { "> " <> line })
+            |> string.join("\n")
+          }
+        })
+      let rendered =
+        markdown.render_with(
+          spruce.no_color(),
+          input,
+          markdown.default_options() |> markdown.with_width(3),
+        )
+      rendered
+      |> string.replace(each: "\n", with: "")
+      |> string.replace(each: " ", with: "")
+      |> string.replace(each: "┃", with: "")
+      |> should.equal(
+        string.repeat(
+          symbol.status(spruce.Unicode, symbol.Info) <> "Note",
+          depth,
+        )
+        <> body,
+      )
+      assert_max_width(rendered, 3)
+    })
+  })
+}
+
 pub fn blockquote_text_is_italic_when_colored_test() {
   let rendered =
     markdown.render(spruce.with_color_level(spruce.TrueColor), "> quoted")
@@ -243,6 +389,52 @@ pub fn github_alert_custom_title_test() {
   should.be_true(string.contains(rendered, "Heads up"))
   should.be_true(string.contains(rendered, "Be careful."))
   should.be_false(string.contains(rendered, "Warning\n"))
+}
+
+pub fn github_alert_overflow_wraps_original_custom_title_test() {
+  markdown.render_with(
+    spruce.no_color(),
+    "> [!NOTE] abcd\n> 🚀\n>\n> second\n\nthird",
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(
+    symbol.status(spruce.Unicode, symbol.Info)
+    <> "\nabc\nd\n\n🚀\n\nsec\nond\n\nthi\nrd",
+  )
+}
+
+pub fn github_alert_overflow_wraps_original_default_title_test() {
+  markdown.render_with(
+    spruce.no_color(),
+    "> [!NOTE]\n> 🚀",
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(symbol.status(spruce.Unicode, symbol.Info) <> "\nNot\ne\n\n🚀")
+}
+
+pub fn github_alert_overflow_preserves_colored_header_test() {
+  let context =
+    spruce.with_color_level(spruce.TrueColor)
+    |> spruce.with_background(spruce.Dark)
+  let rendered =
+    markdown.render_with(
+      context,
+      "> [!NOTE] abcd\n> 🚀",
+      markdown.default_options() |> markdown.with_width(3),
+    )
+
+  should.be_true(string.contains(rendered, "abc"))
+  should.be_true(string.contains(
+    rendered,
+    style.render(
+      context,
+      style.new() |> style.bold |> style.fg(style.Hex(0x60a5fa)),
+      "d",
+    ),
+  ))
+  should.be_true(string.ends_with(rendered, "\n\n🚀"))
+  should.be_false(string.contains(rendered, "┃"))
+  assert_max_width(rendered, 3)
 }
 
 pub fn github_alert_aliases_test() {
@@ -319,6 +511,62 @@ pub fn astro_directive_multi_paragraph_test() {
   should.be_true(string.contains(rendered, "Second paragraph."))
 }
 
+pub fn astro_directive_close_ends_before_following_paragraph_test() {
+  let context = spruce.no_color()
+  list.each(
+    [
+      markdown.default_options(),
+      markdown.default_options() |> markdown.with_width(12),
+      markdown.default_options() |> markdown.with_width(3),
+    ],
+    fn(options) {
+      let note = markdown.render_with(context, ":::note\ninside\n:::", options)
+      let outside = markdown.render_with(context, "outside", options)
+
+      markdown.render_with(context, ":::note\ninside\n:::\noutside", options)
+      |> should.equal(note <> "\n\n" <> outside)
+    },
+  )
+}
+
+pub fn astro_directive_close_separates_adjacent_directives_test() {
+  let context = spruce.no_color()
+  let note = ":::note\ninside\n:::"
+  let tip = ":::tip\nhelpful\n:::"
+  let expected =
+    markdown.render(context, note) <> "\n\n" <> markdown.render(context, tip)
+
+  markdown.render(context, note <> "\n" <> tip)
+  |> should.equal(expected)
+}
+
+pub fn astro_directive_close_preserves_blank_separated_document_test() {
+  let context = spruce.no_color()
+  let note = ":::note\ninside\n:::"
+  let tip = ":::tip\nhelpful\n:::"
+  let expected =
+    markdown.render(context, note)
+    <> "\n\noutside\n\n"
+    <> markdown.render(context, tip)
+
+  markdown.render(context, note <> "\n\noutside\n\n" <> tip <> "\n\n")
+  |> should.equal(expected)
+}
+
+pub fn astro_directive_close_after_real_fence_ends_before_paragraph_test() {
+  let context = spruce.no_color()
+  list.each(["```", "~~~"], fn(fence) {
+    let note =
+      ":::note\n" <> fence <> "txt\n:::\n" <> fence <> "\nmore body\n:::"
+    let rendered_note = markdown.render(context, note)
+    should.be_true(string.contains(rendered_note, ":::"))
+    should.be_true(string.contains(rendered_note, "more body"))
+
+    markdown.render(context, note <> "\noutside")
+    |> should.equal(rendered_note <> "\n\noutside")
+  })
+}
+
 pub fn astro_directive_inside_fenced_code_stays_literal_test() {
   let rendered =
     markdown.render(
@@ -329,6 +577,44 @@ pub fn astro_directive_inside_fenced_code_stays_literal_test() {
   should.be_true(string.contains(rendered, ":::note"))
   should.be_true(string.contains(rendered, "Literal directive body."))
   should.be_false(string.contains(rendered, "[!NOTE]"))
+}
+
+pub fn invalid_backtick_fence_preserves_following_directives_test() -> Nil {
+  let context = spruce.no_color()
+  let note = ":::note\nhello\n:::"
+  let warning = ":::warning\nbe careful\n:::"
+  let callouts =
+    markdown.render(context, note)
+    <> "\n\n"
+    <> markdown.render(context, warning)
+
+  list.each(["```inline```", "````inline````", "```gleam `meta"], fn(line) {
+    list.each(["", "   "], fn(indent) {
+      let input = indent <> line
+      markdown.render(context, input <> "\n\n" <> note <> "\n" <> warning)
+      |> should.equal(markdown.render(context, input) <> "\n\n" <> callouts)
+    })
+  })
+}
+
+pub fn invalid_backtick_fence_inside_directive_preserves_close_test() -> Nil {
+  let context = spruce.no_color()
+  let note = ":::note\n```inline```\n:::"
+  let expected = markdown.render(context, "> [!NOTE]\n> ```inline```")
+
+  markdown.render(context, note <> "\noutside")
+  |> should.equal(expected <> "\n\noutside")
+}
+
+pub fn tilde_fence_with_backtick_info_preserves_literal_directive_test() -> Nil {
+  let context = spruce.no_color()
+  let code = "~~~txt `meta\n:::note\nliteral\n:::\n~~~~"
+  let note = ":::note\noutside\n:::"
+  let rendered_code = markdown.render(context, code)
+  should.be_true(string.contains(rendered_code, ":::note"))
+
+  markdown.render(context, code <> "\n\n" <> note)
+  |> should.equal(rendered_code <> "\n\n" <> markdown.render(context, note))
 }
 
 pub fn astro_directive_inside_fenced_code_with_indented_fence_marker_stays_literal_test() {
@@ -426,6 +712,62 @@ pub fn gfm_table_column_alignment_test() {
 pub fn thematic_break_rule_test() {
   markdown.render(spruce.no_color(), "---")
   |> should.equal("────────────────────────────────────────")
+}
+
+pub fn thematic_break_uses_ascii_mode_and_requested_width_test() -> Nil {
+  let context = spruce.no_color() |> spruce.with_symbol_mode(spruce.Ascii)
+
+  markdown.render(context, "---")
+  |> should.equal("----------------------------------------")
+  markdown.render_with(
+    context |> spruce.indented,
+    "---",
+    markdown.default_options() |> markdown.with_width(8),
+  )
+  |> should.equal("  ------")
+}
+
+pub fn multiline_heading_keeps_indent_outside_styles_test() -> Nil {
+  list.each([spruce.Basic, spruce.Ansi256, spruce.TrueColor], fn(level) {
+    let context = spruce.with_color_level(level) |> spruce.indented
+    let heading_style =
+      style.new()
+      |> style.bold
+      |> style.underline
+      |> style.bg(style.Red)
+    let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
+    let rendered =
+      markdown.render_with(
+        context,
+        "# first second",
+        markdown.default_options()
+          |> markdown.with_theme(theme)
+          |> markdown.with_width(11),
+      )
+
+    rendered
+    |> string.split("\n")
+    |> list.map(align.visual_length)
+    |> should.equal([9, 10])
+    assert_all_lines_indented(rendered, "  \u{001b}")
+    should.equal(rendered, align.wrap(rendered, 11))
+  })
+}
+
+pub fn heading_inline_style_keeps_collapsed_lines_test() -> Nil {
+  let context = spruce.with_color_level(spruce.Basic)
+  let heading_style = style.new() |> style.bold |> style.inline
+  let theme = markdown.Theme(..markdown.dark_theme(), h1: heading_style)
+  let expected = style.render(context, heading_style, "# first # second")
+
+  markdown.render_with(
+    context,
+    "# first second",
+    markdown.default_options()
+      |> markdown.with_theme(theme)
+      |> markdown.with_width(9),
+  )
+  |> should.equal(expected)
 }
 
 pub fn multi_element_smoke_test() {
@@ -556,6 +898,29 @@ pub fn many_flat_blocks_are_stack_safe_test() {
   |> string.split("\n\n")
   |> list.length
   |> should.equal(3000)
+}
+
+pub fn constrained_paragraph_with_many_inlines_is_stack_safe_test() {
+  let input = string.repeat("a\n", 6000)
+  let expected = list.repeat("a a", 3000) |> string.join("\n")
+
+  markdown.render_with(
+    spruce.no_color(),
+    input,
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(expected)
+}
+
+pub fn overflow_retries_keep_distinct_sibling_blocks_test() {
+  markdown.render_with(
+    spruce.no_color(),
+    "> > 🌲\n>\n> second\n\n- third\n- fourth",
+    markdown.default_options() |> markdown.with_width(3),
+  )
+  |> should.equal(
+    "🌲\n\nsec\nond\n\n• t\n  h\n  i\n  r\n  d\n• f\n  o\n  u\n  r\n  t\n  h",
+  )
 }
 
 pub fn width_applies_to_heading_quote_list_and_code_test() {

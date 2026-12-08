@@ -36,10 +36,13 @@ pub fn main() {
 
 ## The `Spruce` context
 
-Every render function takes an explicit `Spruce` value, which carries:
+Every render function takes an explicit `Spruce` value, which contains:
 
 - the detected **color level** (`NoColor`, `Basic`, `Ansi256`, `TrueColor`), so
-  output is plain text when color is unsupported;
+  Spruce adds no ANSI styling when color is unsupported;
+- the **terminal background** (`Light`, `Dark`, `Unknown`), which adaptive
+  colors use to select a light or dark variant. Read it with `spruce.background`
+  or override it with `spruce.with_background`;
 - the **symbol mode** (`spruce.Unicode` by default, or `spruce.Ascii`), so
   icons, bullets, and tree branches degrade to ASCII when the output
   environment requires it; and
@@ -59,8 +62,9 @@ pub fn main() {
 }
 ```
 
-This keeps rendering pure and testable: `spruce.no_color()` produces
-escape-free, deterministic strings.
+Use `spruce.no_color()` for deterministic rendering without ANSI styling added
+by Spruce. It does not strip escape sequences from caller-supplied strings or
+formatter output.
 
 ## Modules
 

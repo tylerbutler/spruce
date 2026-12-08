@@ -36,12 +36,12 @@ pub fn new(text: String) -> Line {
   )
 }
 
-/// Add a timestamp prefix.
+/// Add a timestamp prefix. An empty timestamp is omitted.
 pub fn timestamp(line: Line, timestamp: String) -> Line {
   Line(..line, timestamp: Some(timestamp))
 }
 
-/// Add a dim `[scope]` prefix.
+/// Add a dim `[scope]` prefix. An empty scope is omitted.
 pub fn scope(line: Line, scope: String) -> Line {
   Line(..line, scope: Some(scope))
 }
@@ -65,6 +65,7 @@ pub fn details(line: Line, details: Details) -> Line {
 }
 
 /// Render the compact message, indenting every non-empty line.
+/// Empty text adds no prefix separator; severity padding is preserved.
 pub fn render(context: Spruce, line: Line) -> String {
   let prefix_parts =
     []
@@ -77,12 +78,13 @@ pub fn render(context: Spruce, line: Line) -> String {
     |> maybe_append(render_scope(context, line.scope))
     |> list.reverse
 
-  let head = case prefix_parts {
-    [] -> line.text
-    _ -> string.join(prefix_parts, " ") <> " " <> line.text
+  let head = case prefix_parts, line.text {
+    [], _ -> line.text
+    _, "" -> string.join(prefix_parts, " ")
+    _, text -> string.join(prefix_parts, " ") <> " " <> text
   }
 
-  indent_rendered(
+  spruce.indent_rendered(
     head <> render_details_part(context, line.details),
     spruce.indent_prefix(context),
   )
@@ -108,25 +110,10 @@ fn render_timestamp(
   }
 }
 
-fn indent_rendered(text: String, prefix: String) -> String {
-  case prefix {
-    "" -> text
-    _ ->
-      text
-      |> string.split("\n")
-      |> list.map(fn(line) {
-        case line {
-          "" -> ""
-          _ -> prefix <> line
-        }
-      })
-      |> string.join("\n")
-  }
-}
-
 fn render_scope(context: Spruce, scope: Option(String)) -> Option(String) {
   case scope {
     None -> None
+    Some("") -> None
     Some(scope) ->
       Some(style.render(context, style.new() |> style.dim, "[" <> scope <> "]"))
   }

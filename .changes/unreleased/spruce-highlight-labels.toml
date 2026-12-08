@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Added"
+body = "Add optional code:, language:, and theme: labels to highlight.highlight_with without changing positional calls."

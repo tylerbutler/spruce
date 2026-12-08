@@ -137,6 +137,27 @@ pub fn box_custom_border_test() {
   |> should.equal("+----+\n| hi |\n+----+")
 }
 
+pub fn box_custom_border_equalizes_unequal_visual_widths_test() {
+  let chars =
+    border.BorderChars(
+      top_left: "++",
+      top: "─",
+      top_right: "日",
+      right: "R",
+      bottom_right: "x",
+      bottom: "-",
+      bottom_left: "",
+      left: "LL",
+    )
+
+  box.render(
+    spruce.no_color(),
+    "x",
+    box.new() |> box.border(border.Custom(chars)),
+  )
+  |> should.equal("++───日\nLL x R \n---x   ")
+}
+
 pub fn box_padding_adds_inner_rows_and_columns_test() {
   let options = box.new() |> box.padding(top: 1, right: 2, bottom: 1, left: 2)
 

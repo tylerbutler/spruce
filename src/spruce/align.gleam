@@ -73,6 +73,11 @@ type SgrReset {
   ResetActive
 }
 
+type DroppedControls {
+  PreserveControls
+  PreserveActiveResets
+}
+
 /// A position used for horizontal or vertical alignment.
 pub type Pos {
   Start
@@ -208,10 +213,16 @@ fn expand_tabs(text: String) -> String {
 }
 
 fn is_printable_ascii(text: String) -> Bool {
-  string.to_utf_codepoints(text)
-  |> list.all(fn(codepoint) {
-    in_range(string.utf_codepoint_to_int(codepoint), 0x20, 0x7e)
-  })
+  is_printable_ascii_bytes(<<text:utf8>>)
+}
+
+fn is_printable_ascii_bytes(bytes: BitArray) -> Bool {
+  case bytes {
+    <<byte:8, rest:bytes>> if byte >= 0x20 && byte <= 0x7e ->
+      is_printable_ascii_bytes(rest)
+    <<>> -> True
+    _ -> False
+  }
 }
 
 fn is_escape_final(grapheme: String) -> Bool {
@@ -357,6 +368,30 @@ fn split_lines(text: String) -> List(String) {
   |> string.split("\n")
 }
 
+/// Split physical lines, closing cell styles before layout adds padding.
+@internal
+pub fn isolated_lines(text: String) -> List(String) {
+  isolate_lines(split_lines(text), TerminalState([], ""), [])
+}
+
+fn isolate_lines(
+  lines: List(String),
+  state: TerminalState,
+  isolated: List(String),
+) -> List(String) {
+  case lines {
+    [] -> list.reverse(isolated)
+    [line, ..rest] -> {
+      let #(current, state) =
+        append_tokens(tokenize(line), start_line(state), state)
+      isolate_lines(rest, state, [
+        finish_line(current, state, False),
+        ..isolated
+      ])
+    }
+  }
+}
+
 /// Return the widest visual line and the number of lines in `text`.
 pub fn size(text: String) -> #(Int, Int) {
   let lines = split_lines(text)
@@ -373,8 +408,10 @@ pub fn size(text: String) -> #(Int, Int) {
 ///
 /// ANSI escape sequences do not count toward the width and are never split.
 /// Open SGR styles and OSC 8 hyperlinks are closed before the ellipsis.
+/// Discarded text cannot introduce styles, hyperlinks, or other controls.
 /// If `ellipsis` is wider than `width`, the ellipsis itself is visibly
-/// truncated to fit. Widths less than or equal to zero return an empty string.
+/// truncated to fit and its open styles and hyperlinks are closed.
+/// Widths less than or equal to zero return an empty string.
 pub fn truncate(
   text: String,
   width width: Int,
@@ -386,10 +423,21 @@ pub fn truncate(
   let ellipsis_width = visual_length(ellipsis)
 
   case ellipsis_width >= width {
-    True -> take_visible(ellipsis, width)
+    True -> {
+      let controls = case ellipsis_width == width {
+        True -> PreserveControls
+        False -> PreserveActiveResets
+      }
+      let #(cropped, state) = take_visible_with_state(ellipsis, width, controls)
+      cropped <> close_terminal(state, ResetAll)
+    }
     False -> {
       let #(cropped, state) =
-        take_visible_with_state(text, width - ellipsis_width)
+        take_visible_with_state(
+          text,
+          width - ellipsis_width,
+          PreserveActiveResets,
+        )
       cropped <> close_terminal(state, ResetAll) <> ellipsis
     }
   }
@@ -403,10 +451,13 @@ pub fn truncate(
 /// unrelated styles applied around the wrapped output remain active.
 /// Unknown SGR settings require a full reset, which can cancel outer styles.
 /// Explicit resets in the input are preserved, including full resets.
+/// Empty SGR parameters reset all styles, including in compound sequences.
+/// Colon subparameters are preserved when reopening underline and color styles.
 /// Bold and dim remain active together until SGR 22 or a full reset clears both.
 /// Words longer than `width` are hard-wrapped at visible column boundaries.
 /// Spaces that cause an automatic wrap are discarded without adding blank
-/// lines. Physical blank lines, trailing newlines, and spaces that fit are kept.
+/// lines or opening the next word's styles on the previous line.
+/// Physical blank lines, trailing newlines, and spaces that fit are kept.
 /// A space-only physical line is limited to `width` without adding lines.
 /// A grapheme wider than `width` is kept intact on its own line.
 /// Widths less than or equal to zero return the input unchanged.
@@ -463,6 +514,34 @@ fn wrap_pieces(
         _ -> list.reverse([finish_line(current, state, False), ..lines])
       }
 
+    [Spaces(tokens, spaces_width), Word(word, word_width), ..rest]
+      if word_width > 0 && current_width + spaces_width + word_width > width
+    -> {
+      let has_content =
+        list.any(current, fn(part) {
+          part != " " && !string.starts_with(part, "\u{001b}")
+        })
+      let #(current, state, pending) =
+        defer_boundary_controls(tokens, current, state, [])
+      let pieces = [Word(list.append(pending, word), word_width), ..rest]
+      case has_content {
+        True -> {
+          let lines = [finish_line(current, state, True), ..lines]
+          let state = continuation_state(state, pending)
+          wrap_pieces(pieces, width, start_line(state), 0, state, lines)
+        }
+        False ->
+          wrap_pieces(
+            pieces,
+            width,
+            list.filter(current, fn(part) { part != " " }),
+            0,
+            state,
+            lines,
+          )
+      }
+    }
+
     [Spaces(tokens, spaces_width), ..rest] -> {
       case current_width == 0 || current_width + spaces_width <= width {
         True -> {
@@ -471,6 +550,7 @@ fn wrap_pieces(
               tokens,
               width - current_width,
               True,
+              PreserveControls,
               current,
               state,
             )
@@ -547,6 +627,52 @@ fn wrap_pieces(
       }
     }
   }
+}
+
+fn defer_boundary_controls(
+  tokens: List(Token),
+  current: List(String),
+  state: TerminalState,
+  pending: List(Token),
+) -> #(List(String), TerminalState, List(Token)) {
+  case tokens {
+    [] -> #(current, state, list.reverse(pending))
+    [Visible(_, _, _), ..rest] ->
+      defer_boundary_controls(rest, current, state, pending)
+    [Control(control) as token, ..rest] ->
+      case pending == [] && is_terminal_reset(control) {
+        True ->
+          defer_boundary_controls(
+            rest,
+            [control, ..current],
+            update_terminal(state, control),
+            pending,
+          )
+        False ->
+          defer_boundary_controls(rest, current, state, [token, ..pending])
+      }
+  }
+}
+
+fn continuation_state(
+  state: TerminalState,
+  pending: List(Token),
+) -> TerminalState {
+  let next = terminal_state_after(pending, state)
+  let opened = terminal_state_after(pending, TerminalState([], ""))
+  // Reopen only inherited styles; pending controls supply replacements in order.
+  let sgr =
+    list.filter(state.sgr, fn(setting) {
+      list.contains(next.sgr, setting)
+      && !list.any(opened.sgr, fn(new) { new.category == setting.category })
+    })
+  let hyperlink = case
+    state.hyperlink == next.hyperlink && opened.hyperlink == ""
+  {
+    True -> state.hyperlink
+    False -> ""
+  }
+  TerminalState(sgr, hyperlink)
 }
 
 fn wrap_long_piece(
@@ -694,7 +820,7 @@ fn reopen_terminal(state: TerminalState) -> String {
   let sgr =
     sgr
     |> list.map(fn(setting) { "\u{001b}[" <> setting.parameters <> "m" })
-    |> string.join("")
+    |> string.concat
   sgr <> hyperlink
 }
 
@@ -876,7 +1002,14 @@ fn tokenize_loop(
                 [Control(escape |> list.reverse |> chars_to_string), ..tokens],
                 options,
               )
-            _ -> tokenize_loop(rest, next_state, escape, [], tokens, options)
+            EscapeStart
+            | EscapeIntermediate
+            | CsiEscape
+            | OscEscape
+            | OscEscapeAfterEsc
+            | StEscape
+            | StEscapeAfterEsc ->
+              tokenize_loop(rest, next_state, escape, [], tokens, options)
           }
         }
       }
@@ -933,20 +1066,17 @@ fn visible_tokens(
   }
 }
 
-fn take_visible(text: String, width: Int) -> String {
-  let #(taken, _) = take_visible_with_state(text, int.max(0, width))
-  taken
-}
-
 fn take_visible_with_state(
   text: String,
   width: Int,
+  dropped_controls: DroppedControls,
 ) -> #(String, TerminalState) {
   let #(taken, state) =
     take_visible_loop(
       tokenize(text),
       int.max(0, width),
       True,
+      dropped_controls,
       [],
       TerminalState([], ""),
     )
@@ -957,31 +1087,77 @@ fn take_visible_loop(
   tokens: List(Token),
   remaining: Int,
   accepting: Bool,
+  dropped_controls: DroppedControls,
   acc: List(String),
   state: TerminalState,
 ) -> #(List(String), TerminalState) {
   case tokens {
     [] -> #(acc, state)
-    [Control(control), ..rest] ->
+    [Control(control), ..rest] -> {
+      let next_state = update_terminal(state, control)
+      let #(acc, state) = case
+        accepting
+        && remaining > 0
+        || dropped_controls == PreserveControls
+        || is_terminal_reset(control)
+        && next_state != state
+      {
+        True -> #([control, ..acc], next_state)
+        False -> #(acc, state)
+      }
       take_visible_loop(
         rest,
         remaining,
         accepting,
-        [control, ..acc],
-        update_terminal(state, control),
+        dropped_controls,
+        acc,
+        state,
       )
+    }
     [Visible(text, token_width, _), ..rest] ->
-      case token_width == 0 || accepting && token_width <= remaining {
+      case accepting && token_width <= remaining {
         True ->
           take_visible_loop(
             rest,
             remaining - token_width,
             accepting,
+            dropped_controls,
             [text, ..acc],
             state,
           )
-        False -> take_visible_loop(rest, remaining, False, acc, state)
+        False ->
+          take_visible_loop(
+            rest,
+            remaining,
+            False,
+            dropped_controls,
+            acc,
+            state,
+          )
       }
+  }
+}
+
+fn is_terminal_reset(control: String) -> Bool {
+  case
+    string.starts_with(control, "\u{001b}[") && string.ends_with(control, "m")
+  {
+    True ->
+      control
+      |> string.drop_start(2)
+      |> string.drop_end(1)
+      |> string.split(";")
+      |> list.all(fn(parameter) {
+        case parameter {
+          "" | "4:0" -> True
+          _ ->
+            case sgr_code(parameter) {
+              0 | 10 | 22 | 23 | 24 | 25 | 27 | 28 | 29 | 39 | 49 | 59 -> True
+              _ -> False
+            }
+        }
+      })
+    False -> is_hyperlink_close(control)
   }
 }
 
@@ -1020,8 +1196,7 @@ fn update_sgr(
 ) -> List(SgrSetting) {
   case parameters {
     [] -> settings
-    [""] -> []
-    ["0", ..rest] -> update_sgr([], rest)
+    ["", ..rest] | ["0", ..rest] -> update_sgr([], rest)
     ["38", mode, red, green, blue, ..rest] if mode == "2" ->
       update_sgr(
         set_sgr(
@@ -1066,9 +1241,10 @@ fn update_sgr_parameter(
   settings: List(SgrSetting),
   parameter: String,
 ) -> List(SgrSetting) {
-  let code = parameter |> int.parse |> result.unwrap(-1)
+  let code = sgr_code(parameter)
   case code {
     0 -> []
+    4 if parameter == "4:0" -> remove_sgr(settings, Underline)
     22 -> settings |> remove_sgr(Bold) |> remove_sgr(Dim)
     23 -> remove_sgr(settings, Italic)
     24 -> remove_sgr(settings, Underline)
@@ -1085,6 +1261,15 @@ fn update_sgr_parameter(
   }
 }
 
+fn sgr_code(parameter: String) -> Int {
+  parameter
+  |> string.split(":")
+  |> list.first
+  |> result.unwrap("")
+  |> int.parse
+  |> result.unwrap(-1)
+}
+
 fn sgr_category(code: Int) -> SgrCategory {
   case code {
     1 -> Bold
@@ -1095,6 +1280,9 @@ fn sgr_category(code: Int) -> SgrCategory {
     7 -> Inverse
     8 -> Conceal
     9 -> Strike
+    38 -> Foreground
+    48 -> Background
+    58 -> UnderlineColor
     _ ->
       case True {
         _ if code >= 11 && code <= 19 -> Font
@@ -1123,7 +1311,7 @@ fn remove_sgr(
 }
 
 fn chars_to_string(chars: List(String)) -> String {
-  string.join(chars, "")
+  string.concat(chars)
 }
 
 fn pad(text: String, width: Int, pos: Pos) -> String {
@@ -1145,6 +1333,8 @@ pub fn join_vertical(pos: Pos, blocks: List(String)) -> String {
 }
 
 /// Join blocks horizontally, aligning shorter blocks within the tallest block.
+/// Active SGR styles and OSC 8 hyperlinks stay within each block's lines,
+/// excluding padding and neighboring blocks.
 pub fn join_horizontal(pos: Pos, blocks: List(String)) -> String {
   case blocks {
     [] -> ""
@@ -1199,7 +1389,7 @@ pub fn place_lines(
 
 fn block_info(block: String) -> Block {
   let #(width, block_height) = size(block)
-  Block(width: width, height: block_height, lines: split_lines(block))
+  Block(width: width, height: block_height, lines: isolated_lines(block))
 }
 
 fn normalize_block(block: Block, target_height: Int, pos: Pos) -> List(String) {

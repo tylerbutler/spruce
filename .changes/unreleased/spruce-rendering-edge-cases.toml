@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Use ASCII Markdown rules in ASCII mode, omit empty scopes and unnecessary empty-text separators, and keep multiline heading and group-title indentation outside ANSI styles."

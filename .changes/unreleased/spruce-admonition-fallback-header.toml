@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Wrap Markdown admonition headers at the full available width when oversized content requires an unboxed fallback."

@@ -9,6 +9,13 @@ pub fn visual_length_plain_test() {
   |> should.equal(5)
 }
 
+pub fn visual_length_measures_tabs_and_zero_width_line_controls_test() {
+  align.visual_length("a\tb\r\nc\rd\n") |> should.equal(11)
+  align.visual_length("\r\r\n") |> should.equal(0)
+  align.visual_length("a\r\n日") |> should.equal(3)
+  align.visual_length("a\r\n\u{001b}[31mb\u{001b}[39m") |> should.equal(2)
+}
+
 pub fn visual_length_ignores_ansi_test() {
   let styled = ansi.red("hello")
   should.be_true(string.length(styled) > 5)
@@ -294,6 +301,121 @@ pub fn truncate_trims_wide_ellipsis_to_fit_test() {
   |> should.equal("..")
 }
 
+pub fn truncate_discards_zero_width_suffix_graphemes_test() -> Nil {
+  align.truncate("abcdef\u{200b}\u{0301}xyz", width: 4, ellipsis: "…")
+  |> should.equal("abc…")
+  align.truncate("ab\u{200b}cdef", width: 3, ellipsis: "…")
+  |> should.equal("ab\u{200b}…")
+  align.truncate("e\u{0301}日\u{200b}xyz", width: 2, ellipsis: "…")
+  |> should.equal("e\u{0301}…")
+}
+
+pub fn truncate_discards_suffix_opening_controls_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[0m"),
+      #("\u{001b}[2J", ""),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(control, close) = pair
+      align.truncate("abc" <> control <> "def", width: 2, ellipsis: "…")
+      |> should.equal("a…")
+      align.truncate(control <> "abc", width: 1, ellipsis: "")
+      |> should.equal(control <> "a" <> close)
+    },
+  )
+}
+
+pub fn truncate_suffix_controls_cannot_replace_retained_state_test() -> Nil {
+  let opening = "\u{001b}[1;31m"
+  list.each(
+    ["\u{001b}[32m", "\u{001b}[39;32m", "\u{001b}[39;32;39m"],
+    fn(control) {
+      align.truncate(opening <> "abcdef" <> control, width: 2, ellipsis: "…")
+      |> should.equal(opening <> "a\u{001b}[0m…")
+    },
+  )
+  align.truncate(opening <> "abcdef\u{001b}[39m", width: 2, ellipsis: "…")
+  |> should.equal(opening <> "a\u{001b}[39m\u{001b}[0m…")
+}
+
+pub fn truncate_discards_controls_at_exact_cutoff_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[0m"),
+      #("\u{001b}[2J", ""),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(control, close) = pair
+      align.truncate("a" <> control <> "bc", width: 2, ellipsis: ".")
+      |> should.equal("a.")
+      align.truncate("a" <> control <> "bc", width: 1, ellipsis: "")
+      |> should.equal("a")
+      align.truncate("abcdef", width: 2, ellipsis: "ab" <> control <> "c")
+      |> should.equal("ab")
+      align.truncate("abcdef", width: 2, ellipsis: "ab" <> control)
+      |> should.equal("ab" <> control <> close)
+    },
+  )
+}
+
+pub fn truncate_preserves_leading_zero_numeric_resets_test() -> Nil {
+  list.each(
+    [
+      #("31", "039"),
+      #("31", "00039"),
+      #("31", "000"),
+      #("1;2", "022"),
+      #("4:3", "024"),
+      #("48;2;0;0;0", "049"),
+      #("58:5:0", "059"),
+    ],
+    fn(pair) {
+      let #(style, reset) = pair
+      let opening = "\u{001b}[" <> style <> "m"
+      let closing = "\u{001b}[" <> reset <> "m"
+      align.truncate(opening <> "abcdef" <> closing, width: 4, ellipsis: ".")
+      |> should.equal(opening <> "abc" <> closing <> ".")
+      align.truncate(
+        opening <> "abc" <> closing <> "def",
+        width: 4,
+        ellipsis: ".",
+      )
+      |> should.equal(opening <> "abc" <> closing <> ".")
+    },
+  )
+}
+
+pub fn truncate_closes_clipped_styled_ellipsis_test() -> Nil {
+  list.each(["31", "4:3", "38;2;0;0;0", ";38:2::0:0:0"], fn(parameters) {
+    let opening = "\u{001b}[" <> parameters <> "m"
+    align.truncate("abcdef", width: 2, ellipsis: opening <> "...\u{001b}[0m")
+    |> should.equal(opening <> "..\u{001b}[0m")
+    align.truncate("abcdef", width: 2, ellipsis: opening <> "..")
+    |> should.equal(opening <> "..\u{001b}[0m")
+  })
+  let open = "\u{001b}]8;;https://example.com\u{0007}"
+  let close = "\u{001b}]8;;\u{001b}\\"
+  align.truncate("abcdef", width: 2, ellipsis: open <> "..." <> close)
+  |> should.equal(open <> ".." <> close)
+}
+
+pub fn truncate_boundary_behavior_is_unchanged_test() -> Nil {
+  let styled = "\u{001b}[31mab"
+  align.truncate(styled, width: 2, ellipsis: "…")
+  |> should.equal(styled)
+  list.each([0, -1], fn(width) {
+    align.truncate(styled, width: width, ellipsis: "\u{001b}[32m...")
+    |> should.equal("")
+  })
+  align.truncate("abcdef", width: 2, ellipsis: "\u{001b}[31;;39m...")
+  |> should.equal("\u{001b}[31;;39m..")
+}
+
 pub fn truncate_uses_bmp_emoji_width_test() {
   align.truncate("✅done", width: 3, ellipsis: "…")
   |> should.equal("✅…")
@@ -377,6 +499,121 @@ pub fn truncate_osc_hyperlink_counts_only_visible_text_test() {
 pub fn wrap_words_test() {
   align.wrap("hello world from spruce", 11)
   |> should.equal("hello world\nfrom spruce")
+}
+
+pub fn wrap_defers_styled_words_after_spaces_test() -> Nil {
+  let red = "\u{001b}[31m"
+  let green = "\u{001b}[32m"
+  let reset = "\u{001b}[39m"
+  list.each([" ", "  ", "      "], fn(spaces) {
+    let text = red <> "hi" <> reset <> spaces <> green <> "world" <> reset
+    align.wrap(text, 5)
+    |> should.equal(red <> "hi" <> reset <> "\n" <> green <> "world" <> reset)
+    align.wrap(text, 3)
+    |> should.equal(
+      red
+      <> "hi"
+      <> reset
+      <> "\n"
+      <> green
+      <> "wor"
+      <> reset
+      <> "\n"
+      <> green
+      <> "ld"
+      <> reset,
+    )
+  })
+  let text = red <> "hi" <> reset <> " " <> green <> "world" <> reset
+  align.wrap(text, 8) |> should.equal(text)
+  let spaced = red <> "hi " <> reset <> " " <> green <> " world" <> reset
+  align.wrap(spaced, 10) |> should.equal(spaced)
+  align.wrap(spaced, 5)
+  |> should.equal(red <> "hi" <> reset <> "\n" <> green <> "world" <> reset)
+}
+
+pub fn wrap_drops_background_spaces_before_closing_controls_test() -> Nil {
+  let opening = "\u{001b}[41m"
+  let reset = "\u{001b}[49m"
+  let wrapped = align.wrap(opening <> "ab " <> reset <> "cd", 3)
+  wrapped |> should.equal(opening <> "ab" <> reset <> "\ncd")
+  list.each([align.Center, align.End], fn(position) {
+    let #(before, after) = case position {
+      align.Center -> #(" ", " ")
+      align.End -> #("  ", "")
+      align.Start -> #("", "  ")
+    }
+    align.place(
+      width: 4,
+      height: 2,
+      horizontal: position,
+      vertical: align.Start,
+      content: wrapped,
+    )
+    |> should.equal(
+      before
+      <> opening
+      <> "ab"
+      <> reset
+      <> after
+      <> "\n"
+      <> before
+      <> "cd"
+      <> after,
+    )
+  })
+}
+
+pub fn wrap_defers_hyperlinks_and_keeps_boundary_control_order_test() -> Nil {
+  let open = "\u{001b}]8;;https://example.com\u{001b}\\"
+  let close = "\u{001b}]8;;\u{001b}\\"
+  let cursor = "\u{001b}[2K"
+  list.each(
+    [
+      #("hi " <> open <> "world" <> close, "hi\n" <> open <> "world" <> close),
+      #(open <> "hi " <> close <> "world", open <> "hi" <> close <> "\nworld"),
+      #(
+        "hi " <> open <> close <> cursor <> "world",
+        "hi\n" <> open <> close <> cursor <> "world",
+      ),
+      #(
+        "\u{001b}[31mhi " <> cursor <> "\u{001b}[39mworld",
+        "\u{001b}[31mhi\u{001b}[39m\n" <> cursor <> "\u{001b}[39mworld",
+      ),
+    ],
+    fn(pair) {
+      let #(text, expected) = pair
+      align.wrap(text, 5) |> should.equal(expected)
+    },
+  )
+}
+
+pub fn wrap_defers_mixed_sgr_without_reopening_replaced_styles_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[1m", "\u{001b}[;31m"),
+      #("\u{001b}[31m", "\u{001b}[39;32m"),
+      #("\u{001b}[31m", "\u{001b}[32;39m"),
+      #("\u{001b}[4:3m", "\u{001b}[4:0;38:2::0:0:0m"),
+    ],
+    fn(pair) {
+      let #(opening, mixed) = pair
+      let closing = case opening {
+        "\u{001b}[1m" -> "\u{001b}[22m"
+        "\u{001b}[4:3m" -> "\u{001b}[24m"
+        _ -> "\u{001b}[39m"
+      }
+      align.wrap(opening <> "hi " <> mixed <> "world\u{001b}[0m", 5)
+      |> should.equal(
+        opening <> "hi" <> closing <> "\n" <> mixed <> "world\u{001b}[0m",
+      )
+    },
+  )
+  align.wrap("\u{001b}[1;31mhi \u{001b}[32mworld\u{001b}[0m", 5)
+  |> should.equal(
+    "\u{001b}[1;31mhi\u{001b}[22m\u{001b}[39m\n"
+    <> "\u{001b}[1m\u{001b}[32mworld\u{001b}[0m",
+  )
 }
 
 pub fn wrap_normalizes_crlf_and_preserves_blank_lines_test() {
@@ -600,6 +837,56 @@ pub fn wrap_does_not_close_categories_already_reset_test() {
   |> should.equal(opening <> reset <> "a\u{001b}[22m\n\u{001b}[1mb\u{001b}[22m")
 }
 
+pub fn wrap_closes_and_reopens_colon_sgr_parameters_test() -> Nil {
+  list.each(
+    [
+      #("4:3", "24"),
+      #("4:2", "24"),
+      #("38:5:0", "39"),
+      #("38:2::0:0:0", "39"),
+      #("48:5:0", "49"),
+      #("48:2:0:0:0:0", "49"),
+      #("58:5:0", "59"),
+      #("58:2::0:0:0", "59"),
+    ],
+    fn(pair) {
+      let #(parameters, reset) = pair
+      let opening = "\u{001b}[" <> parameters <> "m"
+      let closing = "\u{001b}[" <> reset <> "m"
+      list.each(["ab", "a b", "a\nb"], fn(text) {
+        align.wrap(opening <> text <> "\u{001b}[0m", 1)
+        |> should.equal(
+          opening <> "a" <> closing <> "\n" <> opening <> "b\u{001b}[0m",
+        )
+      })
+      align.wrap(opening <> "ab", 1)
+      |> should.equal(
+        opening <> "a" <> closing <> "\n" <> opening <> "b" <> closing,
+      )
+    },
+  )
+}
+
+pub fn wrap_colon_underline_replacement_and_reset_test() -> Nil {
+  let opening = "\u{001b}[4:3;4:2m"
+  align.wrap(opening <> "ab", 1)
+  |> should.equal(opening <> "a\u{001b}[24m\n\u{001b}[4:2mb\u{001b}[24m")
+
+  list.each(["4:0", "24"], fn(reset) {
+    let opening = "\u{001b}[1;4:3;" <> reset <> "m"
+    align.wrap(opening <> "ab", 1)
+    |> should.equal(opening <> "a\u{001b}[22m\n\u{001b}[1mb\u{001b}[22m")
+  })
+}
+
+pub fn truncate_closes_colon_sgr_before_ellipsis_test() -> Nil {
+  list.each(["4:3", "38:2::0:0:0", "48:5:0", "58:5:0"], fn(parameters) {
+    let opening = "\u{001b}[" <> parameters <> "m"
+    align.truncate(opening <> "abcdef", width: 4, ellipsis: ".")
+    |> should.equal(opening <> "abc\u{001b}[0m.")
+  })
+}
+
 pub fn wrap_closes_bold_and_dim_with_one_reset_test() {
   let opening = "\u{001b}[1;2m"
   align.wrap(opening <> "ab", 1)
@@ -722,6 +1009,68 @@ pub fn wrap_full_reset_clears_bold_and_dim_test() {
     align.wrap("\u{001b}[1;2mabc" <> reset <> "\ndef", 3)
     |> should.equal("\u{001b}[1;2mabc" <> reset <> "\ndef")
   })
+}
+
+pub fn wrap_empty_compound_parameter_resets_bold_before_word_wrap_test() -> Nil {
+  let assert [_, second] =
+    align.wrap("\u{001b}[1mhi \u{001b}[;31mworld\u{001b}[0m", 5)
+    |> string.split("\n")
+
+  second |> should.equal("\u{001b}[;31mworld\u{001b}[0m")
+}
+
+pub fn wrap_empty_compound_parameters_reset_in_order_test() -> Nil {
+  list.each(
+    [
+      #(";31", "\u{001b}[31m", "\u{001b}[39m"),
+      #("1;;32", "\u{001b}[32m", "\u{001b}[39m"),
+      #("31;", "", ""),
+      #(";;", "", ""),
+      #(";4:3", "\u{001b}[4:3m", "\u{001b}[24m"),
+      #("4:3;;38:2::0:0:0", "\u{001b}[38:2::0:0:0m", "\u{001b}[39m"),
+      #("38:5:0;", "", ""),
+    ],
+    fn(parameters) {
+      let #(compound, reopening, closing) = parameters
+      let opening = "\u{001b}[1;2;3m\u{001b}[" <> compound <> "m"
+      list.each(["ab", "a b", "a\nb"], fn(text) {
+        align.wrap(opening <> text, 1)
+        |> should.equal(
+          opening <> "a" <> closing <> "\n" <> reopening <> "b" <> closing,
+        )
+      })
+    },
+  )
+}
+
+pub fn wrap_empty_reset_preserves_zero_extended_color_channels_test() -> Nil {
+  list.each(
+    [
+      #("38;5;0", "39"),
+      #("38;2;0;0;0", "39"),
+      #("48;5;0", "49"),
+      #("48;2;0;0;0", "49"),
+      #("58;5;0", "59"),
+      #("58;2;0;0;0", "59"),
+    ],
+    fn(parameters) {
+      let #(color, reset) = parameters
+      let opening = "\u{001b}[1m\u{001b}[;" <> color <> "m"
+      let reopening = "\u{001b}[" <> color <> "m"
+      let closing = "\u{001b}[" <> reset <> "m"
+      align.wrap(opening <> "ab", 1)
+      |> should.equal(
+        opening <> "a" <> closing <> "\n" <> reopening <> "b" <> closing,
+      )
+    },
+  )
+}
+
+pub fn truncate_empty_compound_reset_does_not_add_a_full_reset_test() -> Nil {
+  let text = "\u{001b}[1mab\u{001b}[31;;39m"
+
+  align.truncate(text <> "cdef", width: 4, ellipsis: ".")
+  |> should.equal(text <> "c.")
 }
 
 pub fn wrap_can_enable_either_attribute_after_intensity_reset_test() {
@@ -1026,6 +1375,96 @@ pub fn join_vertical_center_uses_visual_width_test() {
 pub fn join_horizontal_start_pads_lines_to_each_block_width_test() {
   align.join_horizontal(align.Start, ["a\nbbb", "x\ny"])
   |> should.equal("a  x\nbbby")
+}
+
+pub fn join_horizontal_isolates_multiline_styles_test() -> Nil {
+  list.each(
+    [
+      #("\u{001b}[31m", "\u{001b}[39m"),
+      #("\u{001b}[41m", "\u{001b}[49m"),
+      #("\u{001b}[4:3m", "\u{001b}[24m"),
+      #("\u{001b}]8;;https://example.com\u{001b}\\", "\u{001b}]8;;\u{001b}\\"),
+      #("\u{001b}]8;;https://example.com\u{0007}", "\u{001b}]8;;\u{001b}\\"),
+    ],
+    fn(pair) {
+      let #(open, close) = pair
+      list.each(["\n", "\r\n"], fn(newline) {
+        align.join_horizontal(align.Start, [
+          open <> "A" <> newline <> "B" <> close,
+          "x\ny",
+        ])
+        |> should.equal(
+          open <> "A" <> close <> "x\n" <> open <> "B" <> close <> "y",
+        )
+        align.join_horizontal(align.Start, [
+          open <> "A" <> newline <> "BB" <> close,
+          "x\ny",
+        ])
+        |> should.equal(
+          open <> "A" <> close <> " x\n" <> open <> "BB" <> close <> "y",
+        )
+      })
+    },
+  )
+}
+
+pub fn join_horizontal_isolates_blank_and_trailing_styled_lines_test() -> Nil {
+  let open = "\u{001b}[41m"
+  let close = "\u{001b}[49m"
+  list.each(["\n", "\r\n"], fn(newline) {
+    align.join_horizontal(align.Start, [
+      open <> "A" <> newline <> newline <> "B" <> newline,
+      "x\ny\nz\nw",
+    ])
+    |> should.equal(
+      open
+      <> "A"
+      <> close
+      <> "x\n"
+      <> open
+      <> close
+      <> " y\n"
+      <> open
+      <> "B"
+      <> close
+      <> "z\n"
+      <> open
+      <> close
+      <> " w",
+    )
+  })
+}
+
+pub fn join_horizontal_keeps_neighbor_state_independent_test() -> Nil {
+  let red = "\u{001b}[31m"
+  let green = "\u{001b}[32m"
+  let close = "\u{001b}[39m"
+  align.join_horizontal(align.Start, [
+    red <> "A\nB" <> close <> "\nC",
+    green <> "x\ny\nz",
+    "!",
+  ])
+  |> should.equal(
+    red
+    <> "A"
+    <> close
+    <> green
+    <> "x"
+    <> close
+    <> "!\n"
+    <> red
+    <> "B"
+    <> close
+    <> green
+    <> "y"
+    <> close
+    <> " \n"
+    <> "C"
+    <> green
+    <> "z"
+    <> close
+    <> " ",
+  )
 }
 
 pub fn join_horizontal_normalizes_crlf_before_sizing_and_padding_test() {

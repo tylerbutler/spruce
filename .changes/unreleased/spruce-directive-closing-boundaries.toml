@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Keep paragraphs and adjacent Markdown directives outside a callout after its closing ::: delimiter."

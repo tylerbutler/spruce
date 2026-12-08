@@ -1,4 +1,3 @@
-import gleam/bool
 import gleam/int
 import gleam/list
 import gleam/string
@@ -64,6 +63,32 @@ pub fn render_multiline_labels_indent_subsequent_lines_test() {
   |> should.equal(
     "• line one\n  line two\n  • child line one\n    child line two",
   )
+}
+
+pub fn render_normalizes_crlf_labels_test() {
+  list.each(["first\nsecond", "first\r\nsecond"], fn(label) {
+    item.new()
+    |> item.child(label, [label])
+    |> item.render(spruce.no_color(), _)
+    |> should.equal("• first\n  second\n  • first\n    second")
+  })
+}
+
+pub fn render_preserves_blank_lines_with_mixed_line_endings_test() {
+  list.each(["\none\n\n", "\r\none\r\n\r\n", "\r\none\n\r\n"], fn(label) {
+    item.new()
+    |> item.item(label)
+    |> item.item("")
+    |> item.render(spruce.no_color(), _)
+    |> should.equal("• \n  one\n  \n  \n• ")
+  })
+}
+
+pub fn render_preserves_standalone_carriage_returns_test() {
+  item.new()
+  |> item.item("first\r\r\nsecond\r")
+  |> item.render(spruce.no_color(), _)
+  |> should.equal("• first\r\n  second\r")
 }
 
 pub fn custom_enumerator_receives_one_based_index_and_depth_test() {
@@ -132,16 +157,18 @@ pub fn render_child_default_behavior_unchanged_test() {
 
 pub fn render_many_siblings_preserves_order_and_count_test() {
   let lines =
-    add_items(item.new(), 1, 2048)
+    add_items(item.new() |> item.kind(item.Ordered), 1, 10_000)
     |> item.render(spruce.no_color(), _)
     |> string.split("\n")
 
-  list.length(lines) |> should.equal(2048)
-  list.first(lines) |> should.equal(Ok("• 1"))
-  list.last(lines) |> should.equal(Ok("• 2048"))
+  list.length(lines) |> should.equal(10_000)
+  list.first(lines) |> should.equal(Ok("1. 1"))
+  list.last(lines) |> should.equal(Ok("10000. 10000"))
 }
 
 fn add_items(items: item.Items, index: Int, last: Int) -> item.Items {
-  use <- bool.guard(when: index > last, return: items)
-  add_items(item.item(items, int.to_string(index)), index + 1, last)
+  case index > last {
+    True -> items
+    False -> add_items(item.item(items, int.to_string(index)), index + 1, last)
+  }
 }

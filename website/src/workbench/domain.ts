@@ -191,6 +191,19 @@ export type WorkbenchPaddingControlMetadata = {
   step: number;
 };
 
+export function parseWorkbenchPadding(
+  input: string,
+  metadata: WorkbenchPaddingControlMetadata,
+): number {
+  const value = Number(input);
+  return Math.trunc(
+    Math.min(
+      metadata.max,
+      Math.max(metadata.min, Number.isNaN(value) ? metadata.min : value),
+    ),
+  );
+}
+
 export type WorkbenchTableWidthControlMetadata = {
   kind: "table_width";
   modes: readonly WorkbenchControlOption<TableWidth["kind"]>[];

@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Fixed"
+body = "Use the left edge glyph for custom table column dividers and preserve the terminal palette for Ansi256 indices 0..15 under TrueColor. Indices 16..255 still convert to RGB. Clarify that severity.icons affects only label formatter output."

@@ -1,5 +1,6 @@
 //// Key-value detail rendering for compact terminal lines.
 
+import gleam/int
 import gleam/list
 import gleam/string
 import spruce.{type Spruce}
@@ -26,6 +27,8 @@ pub fn hide_internal(details: Details) -> Details {
 }
 
 /// Render details as space-separated `key=value` pairs.
+/// Values with spaces, equals signs, quotes, or ASCII controls are quoted.
+/// ASCII controls are escaped as `\t`, `\n`, `\r`, or `\xhh`.
 pub fn render(context: Spruce, details: Details) -> String {
   details.items
   |> list.reverse
@@ -55,19 +58,34 @@ fn escape_value(value: String) -> String {
     True -> {
       let escaped =
         value
-        |> string.replace(each: "\\", with: "\\\\")
-        |> string.replace(each: "\"", with: "\\\"")
-        |> string.replace(each: "\t", with: "\\t")
-        |> string.replace(each: "\n", with: "\\n")
-        |> string.replace(each: "\r", with: "\\r")
+        |> string.to_utf_codepoints
+        |> list.map(escape_codepoint)
+        |> string.concat
 
       "\"" <> escaped <> "\""
     }
   }
 }
 
+fn escape_codepoint(codepoint: UtfCodepoint) -> String {
+  case string.utf_codepoint_to_int(codepoint) {
+    9 -> "\\t"
+    10 -> "\\n"
+    13 -> "\\r"
+    34 -> "\\\""
+    92 -> "\\\\"
+    code if code < 32 || code == 127 ->
+      "\\x"
+      <> { int.to_base16(code) |> string.lowercase |> string.pad_start(2, "0") }
+    _ -> string.from_utf_codepoints([codepoint])
+  }
+}
+
 fn contains_ascii_control(value: String) -> Bool {
   value
   |> string.to_utf_codepoints
-  |> list.any(fn(codepoint) { string.utf_codepoint_to_int(codepoint) < 32 })
+  |> list.any(fn(codepoint) {
+    let code = string.utf_codepoint_to_int(codepoint)
+    code < 32 || code == 127
+  })
 }

@@ -1,8 +1,12 @@
+import gleam/list
 import gleam/string
 import gleeunit/should
 import spruce
+import spruce/align
 import spruce/message
 import spruce/output
+import spruce/style
+import spruce/symbol
 
 pub fn new_is_empty_test() {
   spruce.no_color()
@@ -165,8 +169,45 @@ pub fn colored_multiline_title_uses_context_indent_test() {
     |> spruce.indented
     |> output.title("Build\nmore")
 
-  should.be_true(string.contains(rendered, "\n  more"))
+  should.be_true(string.contains(rendered, "\n  \u{001b}[1mmore"))
   should.be_true(string.contains(rendered, "\u{001b}"))
+}
+
+pub fn colored_title_preserves_blank_and_trailing_lines_test() -> Nil {
+  let context = spruce.with_color_level(spruce.Basic) |> spruce.indented
+  let heading = "Build\n\nmore\n"
+  let bold = style.new() |> style.bold
+  let marker =
+    symbol.status(spruce.symbol_mode(context), symbol.Arrow)
+    |> style.render(context, style.hashed(heading), _)
+
+  output.title(context, heading)
+  |> should.equal(
+    "  "
+    <> marker
+    <> " "
+    <> style.render(context, bold, "Build")
+    <> "\n\n  "
+    <> style.render(context, bold, "more")
+    <> "\n",
+  )
+}
+
+pub fn multiline_title_isolates_input_styles_from_indent_test() -> Nil {
+  let context = spruce.with_color_level(spruce.Basic) |> spruce.indented
+  let heading =
+    style.render(
+      context,
+      style.new() |> style.bg(style.Red) |> style.underline,
+      "Build\nmore",
+    )
+  let rendered = output.title(context, heading)
+
+  rendered
+  |> string.split("\n")
+  |> list.map(align.visual_length)
+  |> should.equal([9, 6])
+  should.equal(rendered, align.wrap(rendered, 9))
 }
 
 pub fn title_uses_ascii_arrow_in_ascii_mode_test() {

@@ -4,6 +4,7 @@
 //// `Spruce` context. Bullet lists use a Unicode bullet (`•`) when the context
 //// symbol mode is `Unicode` and a plain ASCII marker (`-`) when it is `Ascii`.
 //// Ordered lists count from one at each nesting depth.
+//// Multiline labels treat CRLF pairs as LF and preserve standalone CR.
 ////
 //// ```gleam
 //// item.new()
@@ -18,6 +19,7 @@ import gleam/list
 import gleam/string
 import spruce.{type Spruce}
 import spruce/align
+import spruce/symbol
 
 type Enumerator {
   Auto
@@ -86,7 +88,16 @@ pub fn enumerator(items: Items, enumerate: fn(Int, Int) -> String) -> Items {
 pub fn render(context: Spruce, items: Items) -> String {
   let base = spruce.indent_prefix(context)
 
-  render_entries(context, items.entries, items.kind, items.enumerator, base, 1)
+  render_entries(
+    context,
+    items.entries,
+    items.kind,
+    items.enumerator,
+    base,
+    1,
+    [],
+  )
+  |> list.reverse
   |> string.join("\n")
 }
 
@@ -97,6 +108,7 @@ fn render_entries(
   enumerator: Enumerator,
   base: String,
   depth: Int,
+  acc: List(String),
 ) -> List(String) {
   render_ordered_entries(
     context,
@@ -106,6 +118,7 @@ fn render_entries(
     base,
     depth,
     1,
+    acc,
   )
 }
 
@@ -117,12 +130,14 @@ fn render_ordered_entries(
   base: String,
   depth: Int,
   index: Int,
+  acc: List(String),
 ) -> List(String) {
   case entries {
-    [] -> []
-    [first, ..rest] ->
-      render_entry(context, first, kind, enumerator, base, depth, index)
-      |> list.append(render_ordered_entries(
+    [] -> acc
+    [first, ..rest] -> {
+      let acc =
+        render_entry(context, first, kind, enumerator, base, depth, index, acc)
+      render_ordered_entries(
         context,
         rest,
         kind,
@@ -130,7 +145,9 @@ fn render_ordered_entries(
         base,
         depth,
         index + 1,
-      ))
+        acc,
+      )
+    }
   }
 }
 
@@ -142,31 +159,35 @@ fn render_entry(
   base: String,
   depth: Int,
   index: Int,
+  acc: List(String),
 ) -> List(String) {
   let prefix =
     base
     <> string.repeat("  ", depth - 1)
     <> marker(context, kind, enumerator, index, depth)
-  let follow = string.repeat(" ", align.visual_length(prefix))
-
-  render_label(prefix, follow, entry.label)
-  |> list.append(render_entries(
+  let acc =
+    render_label(prefix, entry.label)
+    |> list.fold(acc, fn(lines, line) { [line, ..lines] })
+  render_entries(
     context,
     entry.children,
     kind,
     enumerator,
     base,
     depth + 1,
-  ))
+    acc,
+  )
 }
 
-fn render_label(prefix: String, follow: String, label: String) -> List(String) {
+fn render_label(prefix: String, label: String) -> List(String) {
+  let label = string.replace(label, each: "\r\n", with: "\n")
   case string.split(label, "\n") {
     [] -> [prefix]
-    [first, ..rest] -> [
-      prefix <> first,
-      ..list.map(rest, fn(line) { follow <> line })
-    ]
+    [first] -> [prefix <> first]
+    [first, ..rest] -> {
+      let follow = string.repeat(" ", align.visual_length(prefix))
+      [prefix <> first, ..list.map(rest, fn(line) { follow <> line })]
+    }
   }
 }
 
@@ -194,8 +215,5 @@ fn marker(
 }
 
 fn bullet_marker(context: Spruce) -> String {
-  case spruce.symbol_mode(context) {
-    spruce.Ascii -> "- "
-    spruce.Unicode -> "• "
-  }
+  symbol.status(spruce.symbol_mode(context), symbol.Bullet) <> " "
 }
