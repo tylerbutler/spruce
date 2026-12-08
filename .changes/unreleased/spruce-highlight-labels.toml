@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Added"
-body = "Add optional `code:`, `language:`, and `theme:` labels to `highlight.highlight_with`. Existing positional calls need no changes."

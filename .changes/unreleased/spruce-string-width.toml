@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Changed"
-body = "Use Unicode 17.0 grapheme widths (extended mode 2027) for padding, wrapping, truncation, boxes, and tables, correcting column counts for more wide characters, emoji, and zero-width marks. Control characters such as `\\r` now count as zero columns. Standalone `\\r` characters remain in output and can overwrite borders in a terminal; remove them before layout if needed."

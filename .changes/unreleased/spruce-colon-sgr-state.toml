@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Preserve colon-form ANSI underline and color styles across `align.wrap` line breaks and close them before `align.truncate` ellipses to keep padding and borders unstyled."

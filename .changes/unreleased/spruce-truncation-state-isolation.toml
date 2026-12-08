@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Keep zero-width characters and opening terminal controls from discarded suffixes out of `align.truncate` output. Close ANSI styles and OSC 8 hyperlinks in ellipses that fill or exceed the width limit."

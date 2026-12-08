@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Use the left edge glyph for inner dividers in custom table borders. Preserve your terminal palette for `style.Ansi256` foreground and background indices 0..15 under `TrueColor`; indices 16..255 still convert to RGB."

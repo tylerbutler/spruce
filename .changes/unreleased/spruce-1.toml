@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Performance"
-body = "Render nested Markdown quotes, callouts, and lists faster at narrow and unconstrained widths."

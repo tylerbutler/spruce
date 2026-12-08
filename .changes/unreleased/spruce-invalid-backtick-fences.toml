@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Recognize Markdown callouts and closing `:::` delimiters after standalone backtick code spans or invalid backtick fences. Keep directives inside valid fenced code literal."

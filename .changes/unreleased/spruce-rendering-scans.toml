@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Performance"
-body = "Speed up printable ASCII text sizing, box rendering, single-line item lists, and Markdown rendering."

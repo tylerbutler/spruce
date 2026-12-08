@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Escape C0 control characters and DEL in `detail.render` values as `\\xhh`, keeping existing `\\t`, `\\n`, and `\\r` escapes. This prevents values from triggering terminal controls; keys are unchanged."

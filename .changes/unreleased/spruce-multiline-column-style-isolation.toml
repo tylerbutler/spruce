@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Keep multiline ANSI styles and OSC 8 hyperlinks within their source columns in `align.join_horizontal` and `tree.render_table`, excluding padding, branch guides, and neighboring columns."
