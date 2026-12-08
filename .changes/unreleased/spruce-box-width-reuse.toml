@@ -1,0 +1,3 @@
+package = "spruce"
+kind = "Performance"
+body = "Speed up box rendering and `align.place` without changing rendered output."

@@ -1322,6 +1322,20 @@ fn pad(text: String, width: Int, pos: Pos) -> String {
   }
 }
 
+fn pad_measured(text: String, text_width: Int, width: Int, pos: Pos) -> String {
+  let padding = width - text_width
+  use <- bool.guard(when: padding <= 0, return: text)
+  case pos {
+    Start -> text <> string.repeat(" ", padding)
+    Center -> {
+      let left = padding / 2
+      let right = padding - left
+      string.repeat(" ", left) <> text <> string.repeat(" ", right)
+    }
+    End -> string.repeat(" ", padding) <> text
+  }
+}
+
 /// Stack blocks vertically, padding every line to the widest visual width.
 pub fn join_vertical(pos: Pos, blocks: List(String)) -> String {
   let lines = flatten_lines(blocks)
@@ -1367,8 +1381,7 @@ pub fn place(
   |> string.join("\n")
 }
 
-// Keep existing line boundaries so a trailing standalone CR is not normalized
-// again when placing wrapped box content.
+// Keep existing physical line boundaries, including trailing standalone CR.
 @internal
 pub fn place_lines(
   width width: Int,
@@ -1377,12 +1390,37 @@ pub fn place_lines(
   vertical v: Pos,
   lines lines: List(String),
 ) -> List(String) {
-  let lines = list.map(lines, expand_tabs)
-  let content_width = max_visual_width(lines)
+  let measured =
+    list.map(lines, fn(line) {
+      let line = expand_tabs(line)
+      #(line, visual_length(line))
+    })
+  place_measured_lines(
+    width: width,
+    height: height,
+    horizontal: h,
+    vertical: v,
+    lines: measured,
+  )
+}
+
+/// Place tab-expanded lines using widths measured before any layout is added.
+/// Preserve physical line boundaries, including trailing standalone CR.
+@internal
+pub fn place_measured_lines(
+  width width: Int,
+  height height: Int,
+  horizontal h: Pos,
+  vertical v: Pos,
+  lines lines: List(#(String, Int)),
+) -> List(String) {
+  let content_width =
+    list.fold(lines, 0, fn(width, line) { int.max(width, line.1) })
   let content_height = list.length(lines)
   let region_width = int.max(width, content_width)
   let region_height = int.max(height, content_height)
-  let lines = list.map(lines, fn(line) { pad(line, region_width, h) })
+  let lines =
+    list.map(lines, fn(line) { pad_measured(line.0, line.1, region_width, h) })
 
   position_lines(lines, content_height, region_width, region_height, v)
 }

@@ -277,23 +277,27 @@ fn content_region(
     Some(height) -> list.take(lines, height)
     None -> lines
   }
+  let measured =
+    list.map(lines, fn(line) { #(line, align.visual_length(line)) })
+  let content_width =
+    list.fold(measured, 0, fn(width, line) { int.max(width, line.1) })
   let region_width =
     [
       option.unwrap(box.width, 0),
-      find_max_width(lines),
+      content_width,
       title_min_width(box, title) - box.padding_left - box.padding_right,
     ]
     |> list.fold(0, int.max)
   let region_height = option.unwrap(box.height, list.length(lines))
-  let placed = case lines {
+  let placed = case measured {
     [] -> []
     _ ->
-      align.place_lines(
+      align.place_measured_lines(
         width: region_width,
         height: region_height,
         horizontal: box.horizontal,
         vertical: box.vertical,
-        lines: lines,
+        lines: measured,
       )
   }
 
@@ -335,6 +339,7 @@ fn apply_padding(
   let left = string.repeat(" ", box.padding_left)
   let right = string.repeat(" ", box.padding_right)
   let background = background_style(box)
+  // Incomplete controls can consume added spaces, so keep remeasuring here.
   let body =
     list.map(lines, fn(line) {
       left <> align.pad_right(line, content_width) <> right
@@ -487,12 +492,6 @@ fn sanitize_title(title: String) -> String {
   |> string.replace(each: "\r\n", with: " ")
   |> string.replace(each: "\n", with: " ")
   |> string.replace(each: "\r", with: " ")
-}
-
-fn find_max_width(lines: List(String)) -> Int {
-  lines
-  |> list.map(align.visual_length)
-  |> list.fold(0, int.max)
 }
 
 fn non_negative(value: Int) -> Int {
