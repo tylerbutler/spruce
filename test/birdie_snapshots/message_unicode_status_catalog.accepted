@@ -1,0 +1,13 @@
+---
+version: 2.0.2
+title: message unicode status catalog
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: plain_status_catalog_test
+---
+✔·success·done
+✖·fail·nope
+◐·start·compiling
+✔·ready·listening
+ℹ︎·info·noted
+⚠·warn·careful
+✖·error·broken

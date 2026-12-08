@@ -1,0 +1,10 @@
+---
+version: 2.0.2
+title: list multiline parent and child labels
+file: ./test/spruce/item_test.gleam
+test_name: render_multiline_labels_indent_subsequent_lines_test
+---
+•·line·one
+··line·two
+··•·child·line·one
+····child·line·two

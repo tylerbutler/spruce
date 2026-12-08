@@ -1,0 +1,8 @@
+---
+version: 2.0.2
+title: line timestamp severity scope and details
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: composed_status_line_test
+---
+··\x1b[2m2026-06-05T20:00:00Z\x1b[22m·\x1b[1m\x1b[36mℹ︎\x1b[39m\x1b[22m·\x1b[1m\x1b[36minfo\x1b[39m\x1b[22m·······\x1b[2m[build]\x1b[22m·Built·日
+··Review·✅·\x1b[2m\x1b[34mtarget=erlang\x1b[39m·\x1b[31mduration=10ms\x1b[39m\x1b[22m

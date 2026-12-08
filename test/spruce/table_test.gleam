@@ -1,3 +1,4 @@
+import birdie
 import gleam/int
 import gleam/list
 import gleam/string
@@ -5,6 +6,7 @@ import gleeunit/should
 import spruce
 import spruce/align
 import spruce/border
+import spruce/snapshot
 import spruce/style
 import spruce/table
 
@@ -365,13 +367,8 @@ pub fn table_column_alignments_apply_with_explicit_widths_test() {
   |> table.column_widths([5, 6, 5])
   |> table.column_alignments([table.Left, table.Center, table.Right])
   |> table.render(spruce.no_color(), _)
-  |> should.equal(
-    "┌──────┬────────┬───────┐\n"
-    <> "│ Left │ Center │ Right │\n"
-    <> "├──────┼────────┼───────┤\n"
-    <> "│ a    │   b    │     c │\n"
-    <> "└──────┴────────┴───────┘",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "table left center and right columns")
 }
 
 pub fn table_missing_column_alignments_default_to_left_test() {
@@ -517,7 +514,8 @@ pub fn table_hidden_border_exact_output_test() {
   |> table.rows([["foo", "bar"], ["x", "yy"]])
   |> table.border(border.Hidden)
   |> table.render(spruce.no_color(), _)
-  |> should.equal(" foo  bar \n x    yy  ")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "table borderless ragged rows")
 }
 
 pub fn table_expands_tabs_to_tab_stops_test() {
@@ -575,20 +573,8 @@ pub fn table_unequal_cells_keep_blank_lines_and_short_row_padding_test() -> Nil 
   |> table.row_separators(True)
   |> table.column_alignments([table.Right])
   |> table.render(spruce.no_color() |> spruce.indented, _)
-  |> should.equal(
-    "  ┌───┬────┬─────┐\n"
-    <> "  │ A │    │     │\n"
-    <> "  ├───┼────┼─────┤\n"
-    <> "  │ a │ xy │     │\n"
-    <> "  │   │    │     │\n"
-    <> "  │ b │    │     │\n"
-    <> "  │   │    │     │\n"
-    <> "  ├───┼────┼─────┤\n"
-    <> "  │   │    │     │\n"
-    <> "  ├───┼────┼─────┤\n"
-    <> "  │ z │ q  │ end │\n"
-    <> "  └───┴────┴─────┘",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "table unequal multiline cells and missing columns")
 }
 
 pub fn table_wide_row_preserves_cells_and_borders_test() {

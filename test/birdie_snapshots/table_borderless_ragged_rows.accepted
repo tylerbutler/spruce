@@ -1,0 +1,8 @@
+---
+version: 2.0.2
+title: table borderless ragged rows
+file: ./test/spruce/table_test.gleam
+test_name: table_hidden_border_exact_output_test
+---
+·foo··bar·
+·x····yy··

@@ -1,0 +1,12 @@
+---
+version: 2.0.2
+title: tree ascii styled multiline columns and guides
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: ascii_styled_tree_columns_test
+---
+··Build········State··Notes
+··|-·Erlang····\x1b[32mready\x1b[39m··日
+··|··OTP·······\x1b[32m\x1b[39m·······
+··|············\x1b[32mnow\x1b[39m····
+··|··`-·tests··pass
+··`-·JS········next···

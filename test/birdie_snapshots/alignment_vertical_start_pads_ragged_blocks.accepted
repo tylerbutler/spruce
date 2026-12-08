@@ -1,0 +1,9 @@
+---
+version: 2.0.2
+title: alignment vertical start pads ragged blocks
+file: ./test/spruce/align_test.gleam
+test_name: join_vertical_start_pads_each_line_to_widest_block_test
+---
+a··
+bb·
+ccc

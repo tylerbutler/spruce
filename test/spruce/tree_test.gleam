@@ -1,9 +1,11 @@
+import birdie
 import gleam/bool
 import gleam/int
 import gleam/list
 import gleam/string
 import gleeunit/should
 import spruce
+import spruce/snapshot
 import spruce/tree
 
 pub fn render_no_color_uses_unicode_branches_test() {
@@ -117,7 +119,8 @@ pub fn custom_branches_preserve_ancestor_guides_test() {
     blank: "   ",
   ))
   |> tree.render(spruce.no_color(), _)
-  |> should.equal("root\n+- first\n:  \\- nested\n\\- last")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "tree custom branches and ancestor guides")
 }
 
 pub fn render_with_receives_layout_information_test() {
@@ -197,12 +200,8 @@ pub fn render_table_aligns_tree_labels_and_columns_test() {
   )
   |> tree.child(child: tree.root("glint") |> tree.columns(["1.3.0", "MIT"]))
   |> tree.render_table(spruce.no_color(), _)
-  |> should.equal(
-    "PACKAGE          VERSION  LICENCE\n"
-    <> "├─ gleam_stdlib  1.0.0    Apache-2.0\n"
-    <> "│  └─ gleam_otp  0.10.0   Apache-2.0\n"
-    <> "└─ glint         1.3.0    MIT",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "tree aligned package columns")
 }
 
 pub fn render_table_normalizes_crlf_labels_before_sizing_test() {

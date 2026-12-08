@@ -1,0 +1,9 @@
+---
+version: 2.0.2
+title: alignment centered content at bottom
+file: ./test/spruce/align_test.gleam
+test_name: place_centers_content_horizontally_and_places_at_bottom_test
+---
+·····
+·ab··
+·cde·

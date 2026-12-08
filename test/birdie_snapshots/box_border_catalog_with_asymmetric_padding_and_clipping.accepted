@@ -1,0 +1,11 @@
+---
+version: 2.0.2
+title: box border catalog with asymmetric padding and clipping
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: box_border_and_sizing_catalog_test
+---
+··╭─·R·─╮··┌─·N·─┐··┏━·T·━┓··╔═·D·═╗·······
+··│·····│··│·····│··┃·····┃··║·····║···日··
+··│·日··│··│·日··│··┃·日··┃··║·日··║····x··
+··│··x··│··│··x··│··┃··x··┃··║··x··║·······
+··╰─────╯··└─────┘··┗━━━━━┛··╚═════╝·······
