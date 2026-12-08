@@ -64,9 +64,8 @@ pub fn table_preserves_standalone_carriage_return_test() {
   |> table.headers(["a\rb"])
   |> table.rows([["x\ry"]])
   |> table.render(spruce.no_color(), _)
-  |> should.equal(
-    "┌────┐\n" <> "│ a\rb │\n" <> "├────┤\n" <> "│ x\ry │\n" <> "└────┘",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "table standalone carriage returns")
 }
 
 pub fn table_preserves_carriage_return_before_crlf_in_headers_and_body_test() {
@@ -74,17 +73,8 @@ pub fn table_preserves_carriage_return_before_crlf_in_headers_and_body_test() {
   |> table.headers(["a\r\r\nb\r\n"])
   |> table.rows([["x\r\r\ny\r\n"]])
   |> table.render(spruce.no_color(), _)
-  |> should.equal(
-    "┌───┐\n"
-    <> "│ a\r │\n"
-    <> "│ b │\n"
-    <> "│   │\n"
-    <> "├───┤\n"
-    <> "│ x\r │\n"
-    <> "│ y │\n"
-    <> "│   │\n"
-    <> "└───┘",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "table carriage returns before CRLF")
 }
 
 pub fn table_renders_headers_and_rows_no_color_test() {
