@@ -114,15 +114,24 @@ pub fn visual_length_sums_wide_text_across_lines_and_escapes_test() {
   |> should.equal(6)
 }
 
-pub fn layout_expands_tabs_to_tab_stops_test() {
+pub fn padding_expands_tabs_to_tab_stops_test() {
   align.visual_length("ab\tc")
   |> should.equal(9)
   align.pad_right("ab\tc", 10)
-  |> should.equal("ab      c ")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "alignment tab-expanded padding")
+}
+
+pub fn truncation_expands_tabs_to_tab_stops_test() {
   align.truncate("ab\tcdef", width: 6, ellipsis: "…")
-  |> should.equal("ab   …")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "alignment tab-expanded truncation")
+}
+
+pub fn wrapping_expands_tabs_to_tab_stops_test() {
   align.wrap("ab\tcd ef", 10)
-  |> should.equal("ab      cd\nef")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "alignment tab-expanded wrapping")
 }
 
 pub fn visual_length_counts_emoji_presentation_as_two_columns_test() {

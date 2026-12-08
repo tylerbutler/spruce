@@ -1,0 +1,8 @@
+---
+version: 2.0.2
+title: alignment tab-expanded wrapping
+file: ./test/spruce/align_test.gleam
+test_name: wrapping_expands_tabs_to_tab_stops_test
+---
+ab······cd
+ef

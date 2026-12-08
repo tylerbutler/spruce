@@ -619,10 +619,6 @@ fn assert_synthetic_close(
 
 pub fn box_expands_tabs_to_tab_stops_test() {
   box.render(spruce.no_color(), "a\tb\nlonger\tx", box.new())
-  |> should.equal(
-    "╭───────────╮\n"
-    <> "│ a       b │\n"
-    <> "│ longer  x │\n"
-    <> "╰───────────╯",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "box tab-expanded content")
 }

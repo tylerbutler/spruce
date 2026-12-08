@@ -523,13 +523,8 @@ pub fn table_expands_tabs_to_tab_stops_test() {
   |> table.headers(["k\tv"])
   |> table.rows([["key\tvalue"]])
   |> table.render(spruce.no_color(), _)
-  |> should.equal(
-    "┌───────────────┐\n"
-    <> "│ k       v     │\n"
-    <> "├───────────────┤\n"
-    <> "│ key     value │\n"
-    <> "└───────────────┘",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "table tab-expanded headers and body")
 }
 
 pub fn table_many_body_rows_preserves_order_and_count_test() {
