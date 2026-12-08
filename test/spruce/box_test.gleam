@@ -37,6 +37,11 @@ pub fn plain_box_preserves_blank_lines_and_standalone_carriage_return_test() {
   |> should.equal("a\rb\nx ")
 }
 
+pub fn box_incomplete_control_preserves_padding_normalization_test() {
+  box.render(spruce.no_color(), "longer\nx\u{001b}]", box.plain())
+  |> should.equal("longer\nx\u{001b}]" <> string.repeat(" ", 15))
+}
+
 pub fn box_preserves_carriage_return_before_crlf_with_all_width_paths_test() {
   list.each(
     [
