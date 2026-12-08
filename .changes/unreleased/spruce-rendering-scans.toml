@@ -1,3 +1,3 @@
 package = "spruce"
 kind = "Performance"
-body = "Speed up ASCII text sizing, box rendering, single-line lists, and Markdown rendering by reducing repeated scans and allocations. Keep rendered text, control sequences, spacing, and line endings unchanged."
+body = "Speed up printable ASCII text sizing, box rendering, single-line item lists, and Markdown rendering."

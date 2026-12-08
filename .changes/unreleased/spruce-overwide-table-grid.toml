@@ -1,3 +1,3 @@
 package = "spruce"
 kind = "Fixed"
-body = "Keep table borders and cells aligned when a grapheme is wider than its column wrap limit, without changing how other text wraps."
+body = "Expand table columns to fit graphemes wider than their wrap limit so borders and cells stay aligned. Tables can exceed the requested width in this case; other text keeps its configured wrap limit."

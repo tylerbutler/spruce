@@ -1,3 +1,3 @@
 package = "spruce"
 kind = "Fixed"
-body = "Prevent JavaScript stack overflows when rendering large flat tables, lists, and trees, including tall cells and wide rows."
+body = "Prevent JavaScript stack overflows when rendering many table rows or item and tree siblings, including tall cells and wide rows in tables and `tree.render_table`. Deeply nested lists and trees still have recursion limits."

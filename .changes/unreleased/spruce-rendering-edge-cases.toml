@@ -1,3 +1,3 @@
 package = "spruce"
 kind = "Fixed"
-body = "Use ASCII Markdown rules in ASCII mode, omit empty scopes and unnecessary empty-text separators, and keep multiline heading and group-title indentation outside ANSI styles."
+body = "Use ASCII horizontal rules in Markdown when the context uses `Ascii` symbols. Omit empty scopes and the separator before empty text in `line.render`, while preserving severity padding. Keep indentation outside ANSI styles in multiline Markdown headings and `output.title` group titles."
