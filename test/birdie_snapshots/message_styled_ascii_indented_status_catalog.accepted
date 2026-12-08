@@ -1,0 +1,13 @@
+---
+version: 2.0.2
+title: message styled ascii indented status catalog
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: styled_ascii_status_catalog_test
+---
+··\x1b[32m+\x1b[39m·\x1b[1m\x1b[32msuccess\x1b[39m\x1b[22m·done
+··\x1b[31mx\x1b[39m·\x1b[1m\x1b[31mfail\x1b[39m\x1b[22m·nope
+··\x1b[35m*\x1b[39m·\x1b[1m\x1b[35mstart\x1b[39m\x1b[22m·compiling
+··\x1b[32m+\x1b[39m·\x1b[1m\x1b[32mready\x1b[39m\x1b[22m·listening
+··\x1b[36mi\x1b[39m·\x1b[1m\x1b[36minfo\x1b[39m\x1b[22m·noted
+··\x1b[33m!\x1b[39m·\x1b[1m\x1b[33mwarn\x1b[39m\x1b[22m·careful
+··\x1b[31mx\x1b[39m·\x1b[1m\x1b[31merror\x1b[39m\x1b[22m·broken

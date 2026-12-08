@@ -1,0 +1,15 @@
+---
+version: 2.0.2
+title: list ascii nested multiline and blank labels
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: ascii_nested_list_with_blank_labels_test
+---
+··-·Build
+····both·targets
+····-·Erlang
+······
+······ready
+····-·JavaScript
+······-·review
+········
+··-·

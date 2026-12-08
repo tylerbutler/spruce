@@ -1,0 +1,8 @@
+---
+version: 2.0.2
+title: box zero height retains explicit width
+file: ./test/spruce/box_test.gleam
+test_name: box_zero_height_preserves_explicit_width_test
+---
+╭───────╮
+╰───────╯

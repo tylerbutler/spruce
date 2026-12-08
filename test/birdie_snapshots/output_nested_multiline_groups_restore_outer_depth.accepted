@@ -1,0 +1,15 @@
+---
+version: 2.0.2
+title: output nested multiline groups restore outer depth
+file: ./test/spruce/output_test.gleam
+test_name: nested_groups_indent_multiline_blocks_test
+---
+▸·Outer
+more
+··ℹ︎·info·a
+··b
+··▸·Inner
+··more
+····ℹ︎·info·c
+····d
+✔·success·done

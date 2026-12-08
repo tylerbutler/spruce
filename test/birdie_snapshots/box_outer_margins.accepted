@@ -1,0 +1,11 @@
+---
+version: 2.0.2
+title: box outer margins
+file: ./test/spruce/box_test.gleam
+test_name: box_margin_adds_outer_space_after_indent_test
+---
+··········
+··╭────╮··
+··│·hi·│··
+··╰────╯··
+··········

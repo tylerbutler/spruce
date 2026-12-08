@@ -1,3 +1,4 @@
+import birdie
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -5,6 +6,7 @@ import spruce
 import spruce/align
 import spruce/message
 import spruce/output
+import spruce/snapshot
 import spruce/style
 import spruce/symbol
 
@@ -81,9 +83,8 @@ pub fn nested_groups_indent_multiline_blocks_test() {
   })
   |> output.append(message.success(_, "done"))
   |> output.to_string
-  |> should.equal(
-    "▸ Outer\nmore\n  ℹ︎ info a\n  b\n  ▸ Inner\n  more\n    ℹ︎ info c\n    d\n✔ success done",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "output nested multiline groups restore outer depth")
 }
 
 pub fn context_reflects_group_depth_test() {
