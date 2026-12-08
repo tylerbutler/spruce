@@ -3,36 +3,6 @@ import gleeunit/should
 import spruce
 import spruce/message
 
-pub fn success_no_color_test() {
-  spruce.no_color()
-  |> message.success("done")
-  |> should.equal("✔ success done")
-}
-
-pub fn fail_no_color_test() {
-  spruce.no_color()
-  |> message.fail("nope")
-  |> should.equal("✖ fail nope")
-}
-
-pub fn start_no_color_test() {
-  spruce.no_color()
-  |> message.start("compiling")
-  |> should.equal("◐ start compiling")
-}
-
-pub fn ready_no_color_test() {
-  spruce.no_color()
-  |> message.ready("listening")
-  |> should.equal("✔ ready listening")
-}
-
-pub fn info_no_color_test() {
-  spruce.no_color()
-  |> message.info("noted")
-  |> should.equal("ℹ︎ info noted")
-}
-
 pub fn warn_indented_test() {
   spruce.no_color()
   |> spruce.indented
@@ -52,12 +22,6 @@ pub fn multiline_message_preserves_blank_and_trailing_lines_test() {
   |> spruce.indented
   |> message.success("a\n\nb\n")
   |> should.equal("  ✔ success a\n\n  b\n")
-}
-
-pub fn error_no_color_test() {
-  spruce.no_color()
-  |> message.error("broken")
-  |> should.equal("✖ error broken")
 }
 
 pub fn success_color_has_escapes_test() {

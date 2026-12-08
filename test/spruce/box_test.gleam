@@ -1,3 +1,4 @@
+import birdie
 import gleam/list
 import gleam/string
 import gleeunit/should
@@ -5,6 +6,7 @@ import spruce
 import spruce/align
 import spruce/border
 import spruce/box
+import spruce/snapshot
 import spruce/style
 
 pub fn simple_box_no_color_test() {
@@ -150,7 +152,8 @@ pub fn box_custom_border_equalizes_unequal_visual_widths_test() {
     "x",
     box.new() |> box.border(border.Custom(chars)),
   )
-  |> should.equal("++───日\nLL x R \n---x   ")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "box custom border unequal glyph widths")
 }
 
 pub fn box_padding_adds_inner_rows_and_columns_test() {
@@ -164,7 +167,8 @@ pub fn box_margin_adds_outer_space_after_indent_test() {
   let options = box.new() |> box.margin(top: 1, right: 2, bottom: 1, left: 2)
 
   box.render(spruce.no_color(), "hi", options)
-  |> should.equal("          \n  ╭────╮  \n  │ hi │  \n  ╰────╯  \n          ")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "box outer margins")
 }
 
 pub fn box_width_wraps_content_to_stable_visual_width_test() {
@@ -200,7 +204,8 @@ pub fn box_per_side_visibility_omits_hidden_columns_and_rows_test() {
     |> box.border_sides(top: True, right: False, bottom: True, left: True)
 
   box.render(spruce.no_color(), "hi", options)
-  |> should.equal("╭────\n│ hi \n╰────")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "box without right border")
 }
 
 pub fn box_per_side_visibility_omits_corner_without_adjoining_side_test() {
@@ -295,7 +300,8 @@ pub fn box_alignment_places_content_within_width_and_height_test() {
     |> box.align(horizontal: align.Center, vertical: align.Center)
 
   box.render(spruce.no_color(), "hi", options)
-  |> should.equal("      \n  hi  \n      ")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "box centered width and height")
 }
 
 pub fn box_height_truncates_tall_content_test() {
@@ -316,7 +322,8 @@ pub fn box_zero_height_preserves_explicit_width_test() {
   let options = box.new() |> box.width(5) |> box.height(0)
 
   box.render(spruce.no_color(), "x", options)
-  |> should.equal("╭───────╮\n╰───────╯")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "box zero height retains explicit width")
 }
 
 pub fn box_zero_height_padding_uses_region_width_test() {

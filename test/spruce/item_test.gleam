@@ -1,9 +1,11 @@
+import birdie
 import gleam/int
 import gleam/list
 import gleam/string
 import gleeunit/should
 import spruce
 import spruce/item
+import spruce/snapshot
 
 pub fn render_no_color_bullets_use_unicode_by_default_test() {
   item.new()
@@ -60,9 +62,8 @@ pub fn render_multiline_labels_indent_subsequent_lines_test() {
   item.new()
   |> item.child("line one\nline two", ["child line one\nchild line two"])
   |> item.render(spruce.no_color(), _)
-  |> should.equal(
-    "• line one\n  line two\n  • child line one\n    child line two",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "list multiline parent and child labels")
 }
 
 pub fn render_normalizes_crlf_labels_test() {
@@ -136,14 +137,8 @@ pub fn render_nested_lists_arbitrary_depth_ordered_test() {
   |> item.nested("parent one", children)
   |> item.item("parent two")
   |> item.render(spruce.no_color(), _)
-  |> should.equal(
-    "1. parent one\n"
-    <> "  1. child one\n"
-    <> "    1. grand one\n"
-    <> "    2. grand two\n"
-    <> "  2. child two\n"
-    <> "2. parent two",
-  )
+  |> snapshot.visible_output
+  |> birdie.snap(title: "list ordered numbering at nested depths")
 }
 
 pub fn render_child_default_behavior_unchanged_test() {

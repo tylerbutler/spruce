@@ -1,0 +1,11 @@
+---
+version: 2.0.2
+title: table left center and right columns
+file: ./test/spruce/table_test.gleam
+test_name: table_column_alignments_apply_with_explicit_widths_test
+---
+┌──────┬────────┬───────┐
+│·Left·│·Center·│·Right·│
+├──────┼────────┼───────┤
+│·a····│···b····│·····c·│
+└──────┴────────┴───────┘

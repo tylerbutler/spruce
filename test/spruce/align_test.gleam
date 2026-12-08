@@ -1,8 +1,10 @@
+import birdie
 import gleam/list
 import gleam/string
 import gleam_community/ansi
 import gleeunit/should
 import spruce/align
+import spruce/snapshot
 
 pub fn visual_length_plain_test() {
   align.visual_length("hello")
@@ -1327,7 +1329,8 @@ fn codepoint_in_range(grapheme: String, first: Int, last: Int) -> Bool {
 
 pub fn join_vertical_start_pads_each_line_to_widest_block_test() {
   align.join_vertical(align.Start, ["a\nbb", "ccc"])
-  |> should.equal("a  \nbb \nccc")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "alignment vertical start pads ragged blocks")
 }
 
 pub fn join_vertical_normalizes_crlf_before_padding_test() {
@@ -1454,7 +1457,8 @@ pub fn join_horizontal_normalizes_crlf_before_sizing_and_padding_test() {
 
 pub fn join_horizontal_end_places_shorter_blocks_at_bottom_test() {
   align.join_horizontal(align.End, ["a\nb", "XX"])
-  |> should.equal("a  \nbXX")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "alignment horizontal end pads shorter block")
 }
 
 pub fn join_horizontal_center_places_shorter_blocks_in_middle_test() {
@@ -1470,7 +1474,8 @@ pub fn place_centers_content_horizontally_and_places_at_bottom_test() {
     vertical: align.End,
     content: "ab\ncde",
   )
-  |> should.equal("     \n ab  \n cde ")
+  |> snapshot.visible_output
+  |> birdie.snap(title: "alignment centered content at bottom")
 }
 
 pub fn place_preserves_content_larger_than_region_test() {

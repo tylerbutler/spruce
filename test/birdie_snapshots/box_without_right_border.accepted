@@ -1,0 +1,9 @@
+---
+version: 2.0.2
+title: box without right border
+file: ./test/spruce/box_test.gleam
+test_name: box_per_side_visibility_omits_hidden_columns_and_rows_test
+---
+╭────
+│·hi·
+╰────

@@ -1,0 +1,14 @@
+---
+version: 2.0.2
+title: alignment centered styled neighbors and oversized placement
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: styled_neighbors_and_oversized_placement_test
+---
+columns:
+\x1b[41mA\x1b[49m········
+\x1b[41m\x1b[49m···|·\x1b[32mok\x1b[39m··
+\x1b[41m日\x1b[49m···\x1b[32mnext\x1b[39m
+\x1b[41m\x1b[49m·········
+oversized:
+日本
+···x

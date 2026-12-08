@@ -1,0 +1,17 @@
+---
+version: 2.0.2
+title: alignment unicode styles and hyperlinks at wrap boundaries
+file: ./test/spruce/composition_snapshot_test.gleam
+test_name: unicode_styled_wrapping_and_truncation_test
+---
+wrapped:
+\x1b[31m\x1b]8;;https://example.com\x1b\\日·é·✅\x1b]8;;\x1b\\\x1b[39m
+\x1b[31m\x1b]8;;https://example.com\x1b\\done\x1b]8;;\x1b\\\x1b[39m
+
+end·
+
+truncated:
+\x1b[31m\x1b]8;;https://example.com\x1b\\日·é·\x1b]8;;\x1b\\\x1b[39m…
+narrow:
+日
+✅

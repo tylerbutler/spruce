@@ -1,0 +1,8 @@
+---
+version: 2.0.2
+title: alignment horizontal end pads shorter block
+file: ./test/spruce/align_test.gleam
+test_name: join_horizontal_end_places_shorter_blocks_at_bottom_test
+---
+a··
+bXX

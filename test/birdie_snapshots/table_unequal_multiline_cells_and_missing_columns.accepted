@@ -1,0 +1,18 @@
+---
+version: 2.0.2
+title: table unequal multiline cells and missing columns
+file: ./test/spruce/table_test.gleam
+test_name: table_unequal_cells_keep_blank_lines_and_short_row_padding_test
+---
+··┌───┬────┬─────┐
+··│·A·│····│·····│
+··├───┼────┼─────┤
+··│·a·│·xy·│·····│
+··│···│····│·····│
+··│·b·│····│·····│
+··│···│····│·····│
+··├───┼────┼─────┤
+··│···│····│·····│
+··├───┼────┼─────┤
+··│·z·│·q··│·end·│
+··└───┴────┴─────┘

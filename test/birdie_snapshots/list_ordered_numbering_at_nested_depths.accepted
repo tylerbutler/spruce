@@ -1,0 +1,12 @@
+---
+version: 2.0.2
+title: list ordered numbering at nested depths
+file: ./test/spruce/item_test.gleam
+test_name: render_nested_lists_arbitrary_depth_ordered_test
+---
+1.·parent·one
+··1.·child·one
+····1.·grand·one
+····2.·grand·two
+··2.·child·two
+2.·parent·two

@@ -1,0 +1,10 @@
+---
+version: 2.0.2
+title: tree custom branches and ancestor guides
+file: ./test/spruce/tree_test.gleam
+test_name: custom_branches_preserve_ancestor_guides_test
+---
+root
++-·first
+:··\\-·nested
+\\-·last

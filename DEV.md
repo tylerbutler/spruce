@@ -49,10 +49,12 @@ CycloneDX SBOM artifacts.
 
 ## Output snapshots
 
-Birdie snapshots in `test/birdie_snapshots/` cover a small set of composed
-Markdown documents, tables, boxes, and layouts. They supplement the exact-output
-and semantic tests; keep explicit assertions for widths, physical blank lines,
-Unicode, and ANSI state.
+Birdie snapshots in `test/birdie_snapshots/` cover boxes, alignment, tables,
+nested lists and trees, status messages, grouped output, and composed Markdown.
+Use snapshots for complete rendered layouts that are hard to review as embedded
+string literals. Replace those literals rather than keep duplicate assertions.
+Keep focused unit tests for widths, Unicode boundaries, ANSI state, callbacks,
+errors, and other semantic or regression behavior.
 
 Run `gleam test --target erlang` and `gleam test --target javascript`. Both
 targets use the same accepted snapshots, fixed widths, and explicit color levels.
@@ -60,11 +62,17 @@ Tests fail for new or changed output; they do not accept it.
 
 Snapshots show ESC as `\x1b` and every space as `·`, including trailing spaces.
 Literal backslashes are doubled. Line breaks remain unchanged. The test-local
-`visible_output` helper preserves ANSI sequences rather than stripping them;
-Birdie accepts strings without a built-in output formatter.
+`spruce/snapshot.visible_output` helper in `test/spruce/snapshot.gleam` preserves
+ANSI sequences rather than stripping them; Birdie accepts strings without a
+built-in output formatter.
 
 After an intentional output change, run `gleam run -m birdie` to review each
-new snapshot. Accept only the expected changes, then run both targets again.
+new snapshot. Check spacing, blank lines, Unicode widths, and ANSI resets against
+the intended behavior before accepting. A snapshot records output; it does not
+prove that output is correct. Keep fixtures small and use representative
+compositions rather than every combination of options.
+
+Accept only the expected changes, then run both targets again.
 Commit the `.accepted` files with the tests. Do not edit baselines by hand or
 run `gleam run -m birdie accept` in CI. CI runs only the test commands and never
 accepts snapshots. Unreviewed `.new` files are ignored by Git.

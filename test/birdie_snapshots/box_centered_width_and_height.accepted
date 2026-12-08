@@ -1,0 +1,9 @@
+---
+version: 2.0.2
+title: box centered width and height
+file: ./test/spruce/box_test.gleam
+test_name: box_alignment_places_content_within_width_and_height_test
+---
+······
+··hi··
+······
