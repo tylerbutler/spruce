@@ -1,3 +1,3 @@
 package = "spruce"
 kind = "Performance"
-body = "Reuse measured line widths when placing text and sizing box content to avoid repeated scans. Preserve rendered output, including padding around incomplete ANSI controls and custom borders."
+body = "Speed up box rendering and `align.place` without changing rendered output."
