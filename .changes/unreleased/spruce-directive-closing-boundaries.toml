@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "End Markdown directive callouts at their closing `:::` delimiter so they do not absorb the next paragraph or callout."

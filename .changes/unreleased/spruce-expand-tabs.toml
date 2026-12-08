@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Added"
-body = "Expand tabs to spaces at 8-column stops from each line's start in `align` layout, including boxes and tables. `align.visual_length` and `align.size` measure expanded tabs; `align.wrap` still leaves input unchanged at zero or negative widths."

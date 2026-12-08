@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v2.1.0 - 2026-12-08
+
+### Added
+
+- Expand tabs to spaces at 8-column stops from each line's start in `align` layout, including boxes and tables. `align.visual_length` and `align.size` measure expanded tabs; `align.wrap` still leaves input unchanged at zero or negative widths.
+- Add optional `code:`, `language:`, and `theme:` labels to `highlight.highlight_with`. Existing positional calls need no changes.
+
+### Fixed
+
+- Use the full available width for Markdown callout titles when oversized content forces rendering without a box.
+- Use the left edge glyph for inner dividers in custom table borders. Preserve your terminal palette for `style.Ansi256` foreground and background indices 0..15 under `TrueColor`; indices 16..255 still convert to RGB.
+- Preserve colon-form ANSI underline and color styles across `align.wrap` line breaks and close them before `align.truncate` ellipses to keep padding and borders unstyled.
+- Honor empty parameters as full resets in compound ANSI SGR sequences so `align.wrap` and `align.truncate` do not restore cleared styles.
+- Treat CRLF pairs as LF in item labels, tree labels, and `tree.render_table` cells to fix multiline indentation and sizing. Preserve standalone carriage returns and blank lines.
+- End Markdown directive callouts at their closing `:::` delimiter so they do not absorb the next paragraph or callout.
+- Escape C0 control characters and DEL in `detail.render` values as `\xhh`, keeping existing `\t`, `\n`, and `\r` escapes. This prevents values from triggering terminal controls; keys are unchanged.
+- Highlight Markdown fenced code with metadata such as `gleam title="example"` by using the first whitespace-delimited word as the language. Keep the full info string as the box title; non-breaking spaces do not separate the language from metadata.
+- Recognize Markdown callouts and closing `:::` delimiters after standalone backtick code spans or invalid backtick fences. Keep directives inside valid fenced code literal.
+- Keep multiline ANSI styles and OSC 8 hyperlinks within their source columns in `align.join_horizontal` and `tree.render_table`, excluding padding, branch guides, and neighboring columns.
+- Expand table columns to fit graphemes wider than their wrap limit so borders and cells stay aligned. Tables can exceed the requested width in this case; other text keeps its configured wrap limit.
+- Use ASCII horizontal rules in Markdown when the context uses `Ascii` symbols. Omit empty scopes and the separator before empty text in `line.render`, while preserving severity padding. Keep indentation outside ANSI styles in multiline Markdown headings and `output.title` group titles.
+- Prevent JavaScript stack overflows when rendering many table rows or item and tree siblings, including tall cells and wide rows in tables and `tree.render_table`. Deeply nested lists and trees still have recursion limits.
+- Prevent trailing colored spaces and empty style spans before words moved to the next line by `align.wrap`. Preserve terminal resets and hyperlink state.
+- Keep zero-width characters and opening terminal controls from discarded suffixes out of `align.truncate` output. Close ANSI styles and OSC 8 hyperlinks in ellipses that fill or exceed the width limit.
+
+### Performance
+
+- Render nested Markdown quotes, callouts, and lists faster at narrow and unconstrained widths.
+- Render wide tables, `tree.render_table` output, and deep trees faster without changing their output.
+- Speed up printable ASCII text sizing, box rendering, single-line item lists, and Markdown rendering.
+
+### Changed
+
+- Use Unicode 17.0 grapheme widths (extended mode 2027) for padding, wrapping, truncation, boxes, and tables, correcting column counts for more wide characters, emoji, and zero-width marks. Control characters such as `\r` now count as zero columns. Standalone `\r` characters remain in output and can overwrite borders in a terminal; remove them before layout if needed.
+
 ## v2.0.2 - 2026-11-17
 
 ### Fixed

@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Honor empty parameters as full resets in compound ANSI SGR sequences so `align.wrap` and `align.truncate` do not restore cleared styles."

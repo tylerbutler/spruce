@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Treat CRLF pairs as LF in item labels, tree labels, and `tree.render_table` cells to fix multiline indentation and sizing. Preserve standalone carriage returns and blank lines."

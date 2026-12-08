@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Performance"
-body = "Render wide tables, `tree.render_table` output, and deep trees faster without changing their output."

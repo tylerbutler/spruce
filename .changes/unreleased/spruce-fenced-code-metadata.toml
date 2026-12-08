@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Highlight Markdown fenced code with metadata such as `gleam title=\"example\"` by using the first whitespace-delimited word as the language. Keep the full info string as the box title; non-breaking spaces do not separate the language from metadata."

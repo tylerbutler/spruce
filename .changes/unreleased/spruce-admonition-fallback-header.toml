@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Use the full available width for Markdown callout titles when oversized content forces rendering without a box."

@@ -1,3 +1,0 @@
-package = "spruce"
-kind = "Fixed"
-body = "Prevent trailing colored spaces and empty style spans before words moved to the next line by `align.wrap`. Preserve terminal resets and hyperlink state."
