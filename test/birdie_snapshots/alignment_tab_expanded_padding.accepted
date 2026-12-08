@@ -1,0 +1,7 @@
+---
+version: 2.0.2
+title: alignment tab-expanded padding
+file: ./test/spruce/align_test.gleam
+test_name: padding_expands_tabs_to_tab_stops_test
+---
+ab······c·

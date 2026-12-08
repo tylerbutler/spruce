@@ -60,8 +60,9 @@ Run `gleam test --target erlang` and `gleam test --target javascript`. Both
 targets use the same accepted snapshots, fixed widths, and explicit color levels.
 Tests fail for new or changed output; they do not accept it.
 
-Snapshots show ESC as `\x1b` and every space as `·`, including trailing spaces.
-Literal backslashes are doubled. Line breaks remain unchanged. The test-local
+Snapshots show ESC as `\x1b`, carriage returns as `\r`, and every space as `·`,
+including trailing spaces. Literal backslashes are doubled. LF line breaks remain
+unchanged. The test-local
 `spruce/snapshot.visible_output` helper in `test/spruce/snapshot.gleam` preserves
 ANSI sequences rather than stripping them; Birdie accepts strings without a
 built-in output formatter.

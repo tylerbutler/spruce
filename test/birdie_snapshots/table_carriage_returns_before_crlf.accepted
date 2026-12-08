@@ -1,0 +1,15 @@
+---
+version: 2.0.2
+title: table carriage returns before CRLF
+file: ./test/spruce/table_test.gleam
+test_name: table_preserves_carriage_return_before_crlf_in_headers_and_body_test
+---
+┌───┐
+│·a\r·│
+│·b·│
+│···│
+├───┤
+│·x\r·│
+│·y·│
+│···│
+└───┘

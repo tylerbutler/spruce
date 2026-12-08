@@ -1,0 +1,11 @@
+---
+version: 2.0.2
+title: table tab-expanded headers and body
+file: ./test/spruce/table_test.gleam
+test_name: table_expands_tabs_to_tab_stops_test
+---
+┌───────────────┐
+│·k·······v·····│
+├───────────────┤
+│·key·····value·│
+└───────────────┘

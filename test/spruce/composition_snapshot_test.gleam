@@ -292,6 +292,6 @@ pub fn composed_status_line_test() -> Nil {
 }
 
 pub fn visible_output_preserves_controls_spaces_and_line_breaks_test() -> Nil {
-  snapshot.visible_output("\\x1b \u{001b}[1mhi\u{001b}[22m  \n\nend \n")
-  |> should.equal("\\\\x1b·\\x1b[1mhi\\x1b[22m··\n\nend·\n")
+  snapshot.visible_output("\\x1b \u{001b}[1mhi\u{001b}[22m  \n\nend \r\\r\n")
+  |> should.equal("\\\\x1b·\\x1b[1mhi\\x1b[22m··\n\nend·\\r\\\\r\n")
 }

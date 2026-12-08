@@ -1,0 +1,11 @@
+---
+version: 2.0.2
+title: table standalone carriage returns
+file: ./test/spruce/table_test.gleam
+test_name: table_preserves_standalone_carriage_return_test
+---
+┌────┐
+│·a\rb·│
+├────┤
+│·x\ry·│
+└────┘
